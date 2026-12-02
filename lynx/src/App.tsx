@@ -86,6 +86,7 @@ export function App() {
   const follow = useRef<'jump' | 'smooth' | null>('jump');
 
   useEffect(() => {
+    const first = setTimeout(() => setWin(pageUp), 0); // the next 200 rows, once the first frame is up (INITIAL)
     const t = setInterval(() => {
       const prevLen = ALL.length;
       pushNow('them', randomIncoming());
@@ -95,7 +96,7 @@ export function App() {
         return n; // same object -> no render, no list work
       });
     }, 1000);
-    return () => clearInterval(t);
+    return () => (clearTimeout(first), clearInterval(t));
   }, []);
 
   // Follow the live end once the list has laid the new rows out (their real heights, not the estimates).
