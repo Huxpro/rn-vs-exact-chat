@@ -17,7 +17,7 @@ for a in "$@"; do case $what in
     echo "== $a launch metric"; t $a 10 testLaunchFirstFrame
     f=../runs/sim-ios-launch-$a; p=$(rec $f.mp4); sleep 2
     t $a 5 testLaunchForVideo; kill -INT $p; wait $p 2>/dev/null; sleep 1
-    $py frames.py $f.mp4 $f.csv && $py launch.py $f.csv ;;
+    $py frames.py $f.mp4 $f.csv && $py launch.py $f.csv 8 --sim ;;
   top)      # robot fast scroll to message 1, recorded for gap frames
     for r in 1 2 3; do f=../runs/sim-ios-top-$a-$r; p=$(rec $f.mp4); sleep 1
       t $a 1 testBurstToTop; kill -INT $p; wait $p 2>/dev/null; sleep 1
