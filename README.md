@@ -2,6 +2,8 @@
 
 A WhatsApp-style chat app, built three times by an AI agent from the same spec: in **React Native (Expo)**, with **[Exact](https://github.com/expo/exact)**, and with **[Nitro UI](https://nitro-ui.com)**. Each version then got the same optimization prompt. Nitro UI was added a month later (see [Nitro UI, added later](#nitro-ui-added-later)). All three were measured on the same iPhone 17 Pro, in Release builds.
 
+> **This fork** adds a fourth version, in **[Lynx](https://lynxjs.org)** (`lynx/`), with an iOS and an Android host, and measures it against the React Native version on an iOS Simulator and an Android emulator: see [Lynx, added later (simulators)](#lynx-added-later-simulators). No iPhone was plugged in for it, so its numbers are not comparable with the iPhone tables below.
+
 https://github.com/user-attachments/assets/b66c8bc0-32e3-4e7c-ac0a-282987cc5519
 
 Launch in real time, then the same launch in ×6 slow motion, then a scroll by hand up to message 1. The end of React Native's scroll is sped up ×4, shown on screen. Both screens are aligned on the moment the finger leaves the icon.
@@ -29,6 +31,48 @@ Launch in real time, then the same launch in ×6 slow motion, then a scroll by h
 - Built by an agent from the same build prompt as the other two, with the Nitro UI docs instead of Expo's. Like the others, it was not allowed to use Argent or the iOS Simulator for that build.
 - A second prompt then let it use Argent on the iPhone to check scrolling, sending and the keyboard. The first build jumped while scrolling up: text rows were only measured once on screen. The agent added a native module that measures every text the way Nitro UI draws it, and a patch so the list uses those heights from the start.
 - It then got the same optimization prompt as the other two, with its own measurements. Before that pass it loaded all 10,000 rows and measured every text at launch: 817 ms to a complete screen on a cold start, and 7% CPU at rest. The data from before the pass is in `bench/results/nitro-before-optimization/`.
+
+## Lynx, added later (simulators)
+
+- Built in this fork from the React Native version, file by file (`lynx/README.md`): same rows, same bitmaps, the same window over the 10,000 messages, one incoming message every second. Lynx SDK 4.2.0 (PrimJS 4.2.1), ReactLynx 0.129.5, Rspeedy 0.19.1. The list is Lynx's `<list>` (its C++ "list-container"), with an `item-key` and an estimated height per row.
+- Lynx-specific choices, each from a measurement: the first frame gets only the last **50** rows, then the next 200 come right after (Lynx's first frame builds every row of the window on the UI thread: 200 rows cost about 120 ms more than 50 on the Android emulator); older pages are asked for 60 rows ahead (fast flings stopped at the top of the window); each row's element is built once, so an arrival doesn't re-diff the window.
+- React Native is the `rn/` app as it is, built for the simulator and, for Android, with `android.package` added to `rn/app.json` (the upstream app was only built for iOS). On Android it shows two upstream bugs that don't affect the measures: `expo-symbols` icons are iOS-only, and the transparent timestamp spacer shows.
+- Measured on one Mac (Apple M1 Pro, shared with other jobs): an **iPhone 18 Pro Simulator (iOS 27.2)** and an **Android 17 emulator (API 37, arm64, 4 cores, 1080×2424)**. Release builds; Android APKs arm64-v8a only and compiled ahead of time on the emulator. Method, scripts and their limits: `bench/sim/README.md`.
+
+| Measure | iOS Sim, React Native | iOS Sim, Lynx | Android emu, React Native | Android emu, Lynx | Sample |
+|---|---|---|---|---|---|
+| App size (iOS: device `.app`; Android: APK) | 54 MB | **32 MB** | **35 MB** | 45 MB | — |
+| Launch, first frame¹ | 2.82 s | 2.66 s | **139 ms** (blank) | 243 ms (messages) | 10 launches |
+| Launch, messages visible² (median) | 3.98 s | **2.52 s** | **417 ms** | 500 ms | 5 launches |
+| Launch, screen complete² (median) | 3.98 s | **2.65 s** | **433 ms** | 617 ms | 5 launches |
+| Robot scroll, oldest message reached in 800 flings³ | 1545–2562 (message 1 once, in an earlier session) | 5589–5618 | not reached | not reached | 3 runs |
+| Janky frames, robot scroll⁴ | — | — | **1.5–1.7 %** | 4.1–4.5 % | 3 runs |
+| Frame time p90 / p99, robot scroll⁴ | — | — | 23–24 / 29–30 ms | **17 / 25–28 ms** | 3 runs |
+| Frames with a gap in the list, robot scroll⁵ | — | — | 1.3–1.4 % | 1.2–1.3 % | 3 runs |
+| Idle CPU (60 s, 1 message/s)⁶ | **2.3–3.2 %** | 3.8–4.6 % | 11.8–12.2 % | **7.5–7.8 %** | 2 runs, 2 sessions |
+| Idle memory⁷ | **59–61 → 72–74 MB** | 63–68 → 74–81 MB | **80–117 → 92–128 MB** | 142 → 199 MB, rising ~0.8 MB/s | 2 runs, 2 sessions |
+
+1. iOS: `XCTApplicationLaunchMetric`, which in the simulator includes about 2.3 s of the simulator starting the process. Android: `am start -W` (`TotalTime`), after `force-stop`. React Native's first Android frame is its blank splash; Lynx's already holds the messages.
+2. From the recording, from the frame where the launch leaves the home screen (`bench/sim/launch.py`). iOS times include the simulator's black screen; React Native then shows a white screen for more than a second, Lynx shows its messages as soon as the black screen ends.
+3. `testBurstToTop` (bursts of 40 flings at 8,000 pt/s), with the oldest message on screen read at the end. Neither app reaches message 1 on Android in 800 swipes; there the end position can't be read (see `bench/sim/README.md`).
+4. `dumpsys gfxinfo` over the robot scroll. The iOS Simulator has no hitch metric (XCTest only reports it on a device).
+5. From `screenrecord` (`bench/sim/gaps.py`). Not measured in the iOS Simulator: its recording drops to a few frames per second while the list flies.
+6. iOS: process CPU time (`ps`) between 15 and 75 s; Android: `/proc/<pid>/stat`. Ranges over two sessions an hour apart.
+7. iOS: `footprint`; Android: `dumpsys meminfo` PSS; at 10 s → 75 s.
+
+### What the numbers say
+
+- **Launch**: on iOS, Lynx shows its messages 1.0–1.5 s sooner, with no white screen (as Exact and Nitro UI do on the iPhone). On Android, React Native's empty first frame comes first and its messages about 80 ms sooner; Lynx's first frame already has them.
+- **Size**: Lynx's iOS app is 40 % smaller. Its APK is bigger: XElement (for `<textarea>`) brings an SVG and rendering stack (`libskity`, about 3 MB), and the Java side isn't shrunk (no R8, for either app).
+- **Fast scrolling**: on iOS, React Native goes about twice as far in 800 flings. On Android, Lynx has fewer slow frames at p90/p99 but more frames counted as janky. Neither app shows many gaps.
+- **Idle**: on iOS, Lynx uses more CPU than React Native (JavaScriptCore's garbage collector is busy in its traces); on Android, React Native uses more.
+- **Lynx leaks native memory on Android**: every update of the `<list>` (one per incoming message) keeps about 0.8 MB, with no plateau after 3 minutes (288 MB). With arrivals still pushed but the list not updated, memory stays flat; without the scroll animation it still grows. iOS doesn't show it. Likely in Lynx (the list update path or PrimJS, which runs the background thread on Android; iOS runs it on JavaScriptCore), not in the app.
+
+### Limits
+
+- Simulator and emulator, not phones: the apps run on a Mac's CPU, the iOS launch includes the simulator's own startup, and the Mac was shared with other jobs (each scenario alternates the apps).
+- Exact and Nitro UI were not rebuilt here (Exact's framework and Nitro UI's native host target the iPhone setup above).
+- Lynx got one optimization pass with its own measurements, as the other apps did; React Native was not touched.
 
 ## What the agent cost
 
