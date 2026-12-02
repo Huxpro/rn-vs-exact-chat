@@ -7,7 +7,7 @@ udid=${UDID:?set UDID to the booted simulator}
 py=${PYTHON:-python3}
 mkdir -p ../runs
 bid() { case $1 in rn) echo com.magrinj.rn;; exact) echo fr.magrin.chatbench;; nitro) echo fr.magrin.nitrochat;; lynx) echo fr.magrin.lynxchat;; esac }
-t() { (cd ../ui && env TEST_RUNNER_BENCH_APP=$1 TEST_RUNNER_ITER=$2 xcodebuild -project Bench.xcodeproj -scheme Bench \
+t() { (cd ../ui && env TEST_RUNNER_STRICT_TOP=1 TEST_RUNNER_BENCH_APP=$1 TEST_RUNNER_ITER=$2 xcodebuild -project Bench.xcodeproj -scheme Bench \
   -destination id=$udid -derivedDataPath ../build-sim test-without-building -only-testing:BenchUITests/BenchTests/$3 2>&1) \
   | grep -E "measured|error:|BENCH" ; }
 rec() { xcrun simctl io $udid recordVideo --codec h264 --force $1 >/dev/null 2>&1 & echo $!; }
@@ -18,10 +18,8 @@ for a in "$@"; do case $what in
     f=../runs/sim-ios-launch-$a; p=$(rec $f.mp4); sleep 2
     t $a 5 testLaunchForVideo; kill -INT $p; wait $p 2>/dev/null; sleep 1
     $py frames.py $f.mp4 $f.csv && $py launch.py $f.csv 8 --sim ;;
-  top)      # robot fast scroll to message 1, recorded for gap frames
-    for r in 1 2 3; do f=../runs/sim-ios-top-$a-$r; p=$(rec $f.mp4); sleep 1
-      t $a 1 testBurstToTop; kill -INT $p; wait $p 2>/dev/null; sleep 1
-      $py frames.py $f.mp4 $f.csv && $py gaps.py $f.csv; done ;;
+  top)      # robot fast scroll to message 1 (3 runs); prints flings, seconds and the oldest message reached
+    for r in 1 2 3; do t $a 1 testBurstToTop; done ;;
   idle)     # 75 s at the bottom, one message per second: CPU between 15 s and 75 s, footprint at 10, 35 and 75 s
     for r in 1 2; do
       xcrun simctl terminate $udid $(bid $a) 2>/dev/null; sleep 1

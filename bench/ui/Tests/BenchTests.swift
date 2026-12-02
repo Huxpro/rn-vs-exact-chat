@@ -112,21 +112,37 @@ final class BenchTests: XCTestCase {
       guard m["type"] as? String == "text", let t = m["text"] as? String, let id = m["id"] as? Int else { return nil }
       return (id, t)
     }
-    let labels = app.descendants(matching: .any).allElementsBoundByIndex.compactMap { e -> (CGFloat, String)? in
-      let l = e.label
-      return l.isEmpty ? nil : (e.frame.minY, l)
-    }.sorted { $0.0 < $1.0 }.map(\.1)
+    // one snapshot of the whole tree: rows come and go every second, element-by-element queries race them
+    guard let root = try? app.snapshot() else { return nil }
+    var found: [(CGFloat, String)] = []
+    func walk(_ e: XCUIElementSnapshot) {
+      if !e.label.isEmpty { found.append((e.frame.minY, e.label)) }
+      e.children.forEach(walk)
+    }
+    walk(root)
     let known = Set(texts.map(\.1))
-    let seen = labels.compactMap { l in known.contains(l) ? l : known.first { l.hasPrefix($0) && $0.count > 3 } }
-    guard !seen.isEmpty else { return nil }
-    let k = min(3, seen.count)
-    for i in 0...(texts.count - k) where (0..<k).allSatisfy({ texts[i + $0].1 == seen[$0] }) { return texts[i].0 }
+    // a bubble's label is its text, then the transparent timestamp that reserves room for the visible one
+    let time = try! NSRegularExpression(pattern: "\\s+\\d\\d:\\d\\d\\s*$")
+    var seen: [String] = []
+    for (_, l) in found.sorted(by: { $0.0 < $1.0 }) {
+      let t = time.stringByReplacingMatches(in: l, range: NSRange(l.startIndex..., in: l), withTemplate: "")
+      if known.contains(t), seen.last != t { seen.append(t) }
+    }
+    guard seen.count >= 3 else { return nil }
+    for s in 0...(seen.count - 3) {
+      for i in 0...(texts.count - 3) where texts[i].1 == seen[s] && texts[i + 1].1 == seen[s + 1] && texts[i + 2].1 == seen[s + 2] {
+        return texts[i].0
+      }
+    }
     return nil
   }
 
   /// Messages 1, 2 and 3 on screen together: that run occurs nowhere else in the 10,000.
   private var atMessageOne: Bool {
-    text("J'ai hâte").exists && text("Vas-y fonce").exists && text("Il fait super beau aujourd").exists
+    guard text("J'ai hâte").exists && text("Vas-y fonce").exists && text("Il fait super beau aujourd").exists else { return false }
+    // The three phrases also come back together elsewhere in the conversation, and an app may keep off-screen rows in
+    // its accessibility tree: confirm with the on-screen order (messages 1, 2, 3 in a row).
+    return env["STRICT_TOP"] == nil || oldestVisibleId() == 1
   }
 
   // Launch to first frame, Apple's own launch metric (warm: the binary is already in memory).
@@ -192,6 +208,14 @@ final class BenchTests: XCTestCase {
     let oldest = reached ? 1 : (oldestVisibleId() ?? -1)
     print(String(format: "BENCH burst app=%@ velocity=%.0f every=%.2f flings=%d reached=%@ seconds=%.1f oldest=%d", which, v, every, n, reached ? "yes" : "no", secs, oldest))
     XCTAssertTrue(reached)
+  }
+
+  // Prints what oldestVisibleId() reads on the current screen (after FLINGS slow flings up).
+  func testOldest() {
+    freshLaunch()
+    for _ in 0..<Int(num("FLINGS", 0)) { fling(3000) }
+    Thread.sleep(forTimeInterval: 2)
+    print("BENCH oldest \(oldestVisibleId() ?? -1)")
   }
 
   // Times FLINGS flings in a row, nothing measured: checks the gesture pace.
