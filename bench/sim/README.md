@@ -18,8 +18,8 @@ app against app, from the same run:
 |---|---|---|
 | Launch, first frame | `testLaunchFirstFrame` (XCTest's launch metric), 10 launches | `am start -W` after `force-stop`, `TotalTime`, 10 launches |
 | Launch, messages visible / screen complete | `testLaunchForVideo` (5 launches) recorded with `simctl io recordVideo` | 5 launches from the home screen recorded with `screenrecord` |
-| Robot scroll to message 1 | `testBurstToTop`: bursts of 40 flings at 8,000 pt/s, one every 0.25 s, up to 800 | bursts of 40 `input swipe` (55 % of the screen in 30 ms), up to 800 |
-| Gap frames while scrolling | same recording, `gaps.py` | same recording, `gaps.py`; plus `dumpsys gfxinfo` (janky frames, percentiles) |
+| Robot scroll to message 1 | `testBurstToTop`: bursts of 40 flings at 8,000 pt/s, one every 0.25 s, up to 800; prints the oldest message reached | bursts of 40 `input swipe` (55 % of the screen in 30 ms), up to 800 |
+| Smoothness while scrolling | not measured (see below) | `dumpsys gfxinfo` over the robot scroll: janky frames, frame-time percentiles |
 | Idle, 1 message/s | CPU time between 15 s and 75 s (`ps`), `footprint` at 10, 35, 75 s | `/proc/<pid>/stat` utime+stime between 15 s and 75 s, PSS at 10, 35, 75 s |
 
 - `frames.py` turns a recording into the per-frame CSV that `screenrec.swift` writes for the iPhone (bubble colours,
@@ -28,7 +28,14 @@ app against app, from the same run:
   settled screen is the most detailed frame with bubbles in the next 8 s, because a simulator launch can take longer than
   the 0.9 s the iPhone analysis assumes.
 - `gaps.py`: among frames where the screen moves, the share whose transcript band holds almost no bubble (< 3 % of
-  pixels in either bubble colour).
+  pixels in either bubble colour). **Not used for the results**: on a loaded Mac, `simctl io recordVideo` and
+  `screenrecord` deliver a few frames per second while the list flies, far too few to count gap frames. XCTest's
+  scrolling hitch metric is device-only (the simulator only reports the scroll's duration), so the iOS Simulator runs
+  have no smoothness figure.
+- Message 1: the XCUITest's check (three phrases on screen) also fires elsewhere in the conversation, because the
+  generated phrases repeat and an app may keep off-screen rows in its accessibility tree. With `STRICT_TOP` (set by
+  `ios.sh`) it also needs the on-screen order to be messages 1, 2, 3. `oldestVisibleId()` reads that order from one
+  snapshot of the accessibility tree and matches three consecutive texts against `data/messages.json`.
 - On Android, "message 1 reached" can't be read from the accessibility tree: `uiautomator` waits for an idle app, and a
   chat with a message every second never is (the same reason `../ui` turns XCTest's wait off). `android.sh` sends one
   more upward fling instead and checks that the transcript did not move (`same.py`).
