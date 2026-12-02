@@ -1,0 +1,154 @@
+// Port of rn/App.tsx: header, the windowed list over ALL, the composer, one incoming message per second.
+import { useCallback, useEffect, useMemo, useRef, useState } from '@lynx-js/react';
+import { ALL, atLive, followArrival, initialWin, pageDown, pageUp, pushNow, randomIncoming, type Row, type Win } from './chat';
+import { A, ChatRow, estimate, itemType } from './Row';
+
+const inset = (k: 'top' | 'bottom') => (lynx.__globalProps[k] as number | undefined) ?? 0;
+
+const Icon = ({ name, size }: { name: string; size: number }) => (
+  <image src={A(`icons/${name}@3x.png`)} style={{ width: size + 4 + 'px', height: size + 4 + 'px' }} accessibility-element={false} />
+);
+
+function Header() {
+  return (
+    <view className="header" style={{ paddingTop: inset('top') + 'px' }}>
+      <view className="header-row">
+        <Icon name="chevron-left" size={22} />
+        <text className="unread">12</text>
+        <image src={A('photos/photo_12.jpg')} className="avatar" mode="aspectFill" accessibility-element={false} />
+        <view className="header-title">
+          <text className="name" text-maxline="1">Camille</text>
+          <text className="status">en ligne</text>
+        </view>
+        <Icon name="video" size={24} />
+        <view style={{ width: '22px' }} />
+        <Icon name="phone" size={21} />
+      </view>
+    </view>
+  );
+}
+
+function Composer({ onSend }: { onSend: (t: string) => void }) {
+  const [text, setText] = useState('');
+  const send = () => {
+    const t = text.trim();
+    if (t) onSend(t);
+    setText('');
+    lynx.createSelectorQuery().select('#input').invoke({ method: 'setValue', params: { value: '' } }).exec();
+  };
+  return (
+    <view className="composer" style={{ paddingBottom: Math.max(inset('bottom'), 8) + 'px' }}>
+      <Icon name="plus" size={24} />
+      <view className="input-wrap">
+        <textarea id="input" className="input" maxlines={5} bindinput={(e: { detail: { value: string } }) => setText(e.detail.value)} />
+        <Icon name="face-smiling" size={20} />
+      </view>
+      {text ? (
+        <view className="send" bindtap={send} accessibility-element accessibility-label="Envoyer" accessibility-trait="button">
+          <image src={A('icons/paperplane@3x.png')} style={{ width: '18px', height: '18px' }} accessibility-element={false} />
+        </view>
+      ) : (
+        <>
+          <Icon name="camera" size={22} />
+          <Icon name="mic" size={22} />
+        </>
+      )}
+    </view>
+  );
+}
+
+const list = () => lynx.createSelectorQuery().select('#list');
+
+// One element per row object, built once: when a message arrives the window re-renders, and every row that did not
+// change is the same element as before, which ReactLynx (Preact) skips without diffing. A row that changes (its tail
+// moves to a new message) is a new object, so it gets a new element. Rows live as long as ALL, so a WeakMap is enough.
+const items = new WeakMap<Row, ReturnType<typeof ChatRow>>();
+function item(r: Row) {
+  let e = items.get(r);
+  if (!e) {
+    e = (
+      <list-item key={r.key} item-key={r.key} reuse-identifier={itemType(r)} estimated-main-axis-size-px={estimate(r)}>
+        <ChatRow item={r} />
+      </list-item>
+    );
+    items.set(r, e);
+  }
+  return e;
+}
+
+export function App() {
+  const [win, setWin] = useState<Win>(initialWin);
+  // Bounded slice of ALL: an arrival costs O(window), never O(history).
+  const data = useMemo(() => ALL.slice(win.lo, win.hi), [win]);
+  const nearEnd = useRef(true);
+  // scroll to the newest row once the list has laid it out; at launch without animation, because
+  // initial-scroll-index places the end from estimated heights and lands a few px short
+  const follow = useRef<'jump' | 'smooth' | null>('jump');
+
+  useEffect(() => {
+    const first = setTimeout(() => setWin(pageUp), 0); // the next 200 rows, once the first frame is up (INITIAL)
+    const t = setInterval(() => {
+      const prevLen = ALL.length;
+      pushNow('them', randomIncoming());
+      setWin((w) => {
+        const n = followArrival(w, prevLen, nearEnd.current);
+        if (n !== w && nearEnd.current) follow.current = 'smooth';
+        return n; // same object -> no render, no list work
+      });
+    }, 1000);
+    return () => (clearTimeout(first), clearInterval(t));
+  }, []);
+
+  // Follow the live end once the list has laid the new rows out (their real heights, not the estimates).
+  const onLayout = useCallback(() => {
+    const how = follow.current;
+    if (!how) return;
+    follow.current = null;
+    list().invoke({ method: 'scrollToPosition', params: { position: 0, itemKey: 'end', alignTo: 'bottom', smooth: how === 'smooth' } }).exec();
+  }, []);
+
+  const onSend = useCallback((text: string) => {
+    const prevLen = ALL.length;
+    pushNow('me', text);
+    follow.current = 'smooth';
+    setWin((w) => (w.hi === prevLen ? followArrival(w, prevLen, true) : initialWin()));
+  }, []);
+
+  const onScroll = useCallback((e: { detail: { scrollTop: number; scrollHeight: number; listHeight: number } }) => {
+    const d = e.detail;
+    nearEnd.current = d.scrollHeight - d.scrollTop - d.listHeight < 120;
+  }, []);
+  const onUpper = useCallback(() => setWin(pageUp), []);
+  const onLower = useCallback(() => setWin((w) => (atLive(w) ? w : pageDown(w))), []);
+
+  return (
+    <view className="screen">
+      <Header />
+      <list
+        id="list"
+        className="list"
+        custom-list-name="list-container"
+        list-type="single"
+        span-count={1}
+        scroll-orientation="vertical"
+        initial-scroll-index={data.length}
+        anchor-priority="fromEnd"
+        anchor-align="toBottom"
+        upper-threshold-item-count={60}
+        lower-threshold-item-count={12}
+        scroll-event-throttle={100}
+        bindscroll={onScroll}
+        bindscrolltoupper={onUpper}
+        bindscrolltolower={onLower}
+        bindlayoutcomplete={onLayout}
+      >
+        {data.map(item)}
+        {/* the list's bottom padding (8 px under the newest bubble), as an item so scrollToPosition can target it */}
+        <list-item key="end" item-key="end" reuse-identifier="end" estimated-main-axis-size-px={8}>
+          <view style={{ height: '8px' }} />
+        </list-item>
+      </list>
+      <Composer onSend={onSend} />
+    </view>
+  );
+}
