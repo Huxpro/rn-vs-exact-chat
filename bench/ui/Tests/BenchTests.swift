@@ -13,11 +13,11 @@ private let noQuiescence: Void = {
   }
 }()
 
-// One scenario set, run against either app: TEST_RUNNER_BENCH_APP=rn|exact|nitro on the xcodebuild line.
+// One scenario set, run against either app: TEST_RUNNER_BENCH_APP=rn|exact|nitro|lynx on the xcodebuild line.
 // Nothing here knows how either app is built: it only touches the screen, as a person would.
 private let env = ProcessInfo.processInfo.environment
 private let which = env["BENCH_APP"] ?? "rn"
-private let bundle = ["exact": "fr.magrin.chatbench", "nitro": "fr.magrin.nitrochat"][which] ?? "com.magrinj.rn"
+private let bundle = ["exact": "fr.magrin.chatbench", "nitro": "fr.magrin.nitrochat", "lynx": "fr.magrin.lynxchat"][which] ?? "com.magrinj.rn"
 private func num(_ k: String, _ d: Double) -> Double { env[k].flatMap(Double.init) ?? d }
 
 // A burst of flings sent to the device as ONE synthesized touch event (XCTest's own event record, the private
@@ -60,8 +60,14 @@ private func flingBurst(count: Int, velocity: Double, every: Double, fromY: Doub
   }
   typealias Synth = @convention(c) (AnyObject, Selector, AnyObject, Any) -> Void
   let (synthesize, sSynth) = imp(synth, "synthesizeEvent:completion:", Synth.self)
+  let t0 = Date()
   synthesize(synth, sSynth, rec, completion)
   done.wait()
+  // On a device the completion comes once the whole record has played. In the iOS Simulator it comes right away
+  // and the record plays on its own; wait for it, or the next burst lands on top of this one.
+  let total = Double(count - 1) * every + dur
+  let left = total - Date().timeIntervalSince(t0)
+  if left > 0 { Thread.sleep(forTimeInterval: left) }
 }
 
 final class BenchTests: XCTestCase {
@@ -95,9 +101,48 @@ final class BenchTests: XCTestCase {
     app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", s)).firstMatch
   }
 
+  /// The oldest message on screen, read like a person would: the visible texts, top to bottom, matched as a run of
+  /// three consecutive text messages in data/messages.json (bundled with the tests). Phrases repeat across the
+  /// conversation, a run of three doesn't. nil when nothing matches (photos only, or the screen is moving).
+  private func oldestVisibleId() -> Int? {
+    guard let url = Bundle(for: BenchTests.self).url(forResource: "messages", withExtension: "json"),
+          let data = try? Data(contentsOf: url),
+          let all = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return nil }
+    let texts = all.compactMap { m -> (Int, String)? in
+      guard m["type"] as? String == "text", let t = m["text"] as? String, let id = m["id"] as? Int else { return nil }
+      return (id, t)
+    }
+    // one snapshot of the whole tree: rows come and go every second, element-by-element queries race them
+    guard let root = try? app.snapshot() else { return nil }
+    var found: [(CGFloat, String)] = []
+    func walk(_ e: XCUIElementSnapshot) {
+      if !e.label.isEmpty { found.append((e.frame.minY, e.label)) }
+      e.children.forEach(walk)
+    }
+    walk(root)
+    let known = Set(texts.map(\.1))
+    // a bubble's label is its text, then the transparent timestamp that reserves room for the visible one
+    let time = try! NSRegularExpression(pattern: "\\s+\\d\\d:\\d\\d\\s*$")
+    var seen: [String] = []
+    for (_, l) in found.sorted(by: { $0.0 < $1.0 }) {
+      let t = time.stringByReplacingMatches(in: l, range: NSRange(l.startIndex..., in: l), withTemplate: "")
+      if known.contains(t), seen.last != t { seen.append(t) }
+    }
+    guard seen.count >= 3 else { return nil }
+    for s in 0...(seen.count - 3) {
+      for i in 0...(texts.count - 3) where texts[i].1 == seen[s] && texts[i + 1].1 == seen[s + 1] && texts[i + 2].1 == seen[s + 2] {
+        return texts[i].0
+      }
+    }
+    return nil
+  }
+
   /// Messages 1, 2 and 3 on screen together: that run occurs nowhere else in the 10,000.
   private var atMessageOne: Bool {
-    text("J'ai hâte").exists && text("Vas-y fonce").exists && text("Il fait super beau aujourd").exists
+    guard text("J'ai hâte").exists && text("Vas-y fonce").exists && text("Il fait super beau aujourd").exists else { return false }
+    // The three phrases also come back together elsewhere in the conversation, and an app may keep off-screen rows in
+    // its accessibility tree: confirm with the on-screen order (messages 1, 2, 3 in a row).
+    return env["STRICT_TOP"] == nil || oldestVisibleId() == 1
   }
 
   // Launch to first frame, Apple's own launch metric (warm: the binary is already in memory).
@@ -158,8 +203,19 @@ final class BenchTests: XCTestCase {
       Thread.sleep(forTimeInterval: 0.5)
       if atMessageOne { reached = true; break }
     }
-    print(String(format: "BENCH burst app=%@ velocity=%.0f every=%.2f flings=%d reached=%@ seconds=%.1f", which, v, every, n, reached ? "yes" : "no", Date().timeIntervalSince(t0)))
+    let secs = Date().timeIntervalSince(t0)
+    Thread.sleep(forTimeInterval: 2)
+    let oldest = reached ? 1 : (oldestVisibleId() ?? -1)
+    print(String(format: "BENCH burst app=%@ velocity=%.0f every=%.2f flings=%d reached=%@ seconds=%.1f oldest=%d", which, v, every, n, reached ? "yes" : "no", secs, oldest))
     XCTAssertTrue(reached)
+  }
+
+  // Prints what oldestVisibleId() reads on the current screen (after FLINGS slow flings up).
+  func testOldest() {
+    freshLaunch()
+    for _ in 0..<Int(num("FLINGS", 0)) { fling(3000) }
+    Thread.sleep(forTimeInterval: 2)
+    print("BENCH oldest \(oldestVisibleId() ?? -1)")
   }
 
   // Times FLINGS flings in a row, nothing measured: checks the gesture pace.
