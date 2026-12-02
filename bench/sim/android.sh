@@ -28,7 +28,7 @@ for a in "$@"; do case $what in
     f=../runs/sim-android-launch-$a; p=$(recstart 60); sleep 2
     for i in {1..5}; do sh_ am force-stop $(pkg $a); sh_ input keyevent HOME; sleep 2.5; sh_ am start -n $(act $a) >/dev/null; sleep 4; done
     sh_ am force-stop $(pkg $a); sh_ input keyevent HOME; recstop $p $f.mp4
-    $py frames.py $f.mp4 $f.csv && $py launch.py $f.csv 8 --sim ;;
+    $py frames.py $f.mp4 $f.csv && $py launch.py $f.csv 8 --sim --android ;;
   top)      # bursts of 40 fast flings (one `input swipe` each, finger 30 ms over 55 % of the screen), until message 1
     for r in 1 2 3; do f=../runs/sim-android-top-$a-$r
       sh_ am force-stop $(pkg $a); sh_ am start -W -n $(act $a) >/dev/null; sleep 3
