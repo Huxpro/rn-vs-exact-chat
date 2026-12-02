@@ -19,6 +19,9 @@ atTop() { sleep 1.5; adb exec-out screencap > /tmp/top-a.raw
   $py same.py /tmp/top-a.raw /tmp/top-b.raw; }
 size=($(sh_ wm size | awk -F'[ x]' '{print $(NF-1), $NF}')); W=${size[1]}; H=${size[2]}
 what=$1; shift
+# Ahead-of-time compile both apps first: a fresh adb install runs the app's Java/Kotlin in the interpreter for the
+# first launches, while phones get it compiled (Play's cloud profiles, background dexopt).
+for a in "$@"; do sh_ cmd package compile -m speed -f $(pkg $a) >/dev/null; done
 for a in "$@"; do case $what in
   launch)   # 10 launches after the process is killed (activity manager's TotalTime = first frame), then 5 recorded ones
     echo "== $a am start -W"
