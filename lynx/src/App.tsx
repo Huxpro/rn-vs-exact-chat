@@ -116,7 +116,7 @@ export function App() {
         initial-scroll-index={data.length}
         anchor-priority="fromEnd"
         anchor-align="toBottom"
-        upper-threshold-item-count={12}
+        upper-threshold-item-count={60}
         lower-threshold-item-count={12}
         scroll-event-throttle={100}
         bindscroll={onScroll}
