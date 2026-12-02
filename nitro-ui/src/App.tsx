@@ -5,7 +5,7 @@ import {
   type ListItem, type ListRenderers, type TextInputRef, type ViewRef,
 } from 'nitro-ui-renderer'
 import { TextMeasure } from 'app-textmeasure'
-import { MESSAGES_JSON } from './generated/messages'
+import { DATA_JSON } from './generated/rows'
 import { PHOTOS, PHOTO_RATIOS } from './generated/photos'
 import back from './assets/icons/back.svg'
 import camera from './assets/icons/camera.svg'
@@ -38,91 +38,174 @@ const HAIRLINE = 0x0000002e
 const WAVES = [wave0, wave1, wave2, wave3, wave4, wave5]
 const PHOTO_W = 250
 const FONT = 17
-// Exact row heights (no self-sizing while scrolling): text is measured natively like <Text>.
+// Exact row heights (no self-sizing while scrolling). Text heights are baked at build time for one screen
+// width (scripts/bake-heights.sh) and measured natively, exactly like <Text>, on any other width.
 const measurer = new TextMeasure()
 const BUBBLE_MAX = Math.floor(0.8 * (measurer.screenWidth - 28)) // row padding 14 + 14
 const TEXT_W = BUBBLE_MAX - 18 // bubble padding 9 + 9
 const CAPTION_W = PHOTO_W - 12 // photo bubble inner width minus caption padding 6 + 6
 
-type Msg = { id: number; me: boolean; t: number; text?: string; photo?: number; duration?: number; first: boolean }
-type Rows = { day: string; text: Msg; photo: Msg; voice: Msg }
-type Tuple = [me: 0 | 1, t: number, kind: 0 | 1 | 2, payload: string | number, caption?: string]
+type Msg = { id: number; me: boolean; time: string; text?: string; photo?: number; duration?: number; first: boolean }
+type Rows = { day: number; text: Msg; photo: Msg; voice: Msg }
+// A prepared row (scripts/prepare-data.ts): [3, dayNumber] or [kind, id, me, "HH:MM", payload, first, caption?]
+type Row = (string | number)[]
 
 // ---------- formatting (cheap, no Intl) ----------
 const pad = (n: number) => (n < 10 ? '0' + n : '' + n)
-const clock = (t: number) => { const d = new Date(t * 1000); return pad(d.getHours()) + ':' + pad(d.getMinutes()) }
-const dayNumber = (t: number) => { const d = new Date(t * 1000); return d.getFullYear() * 10000 + d.getMonth() * 100 + d.getDate() }
+// Times are wall-clock seconds: the data's timestamps are local times written with a Z (nobody writes
+// between midnight and 7am), so they are read with UTC getters, like the exact and React Native apps.
+// Live messages are converted into the same space with wallNow().
+const wallNow = () => (Date.now() - new Date().getTimezoneOffset() * 60000) / 1000
+const clock = (t: number) => { const d = new Date(t * 1000); return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) }
+const dayNumber = (t: number) => Math.floor(t / 86400)
 const DAYS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.']
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
-function dayLabel(t: number): string {
-  const d = new Date(t * 1000)
-  const today = new Date()
-  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1)
-  const n = dayNumber(t)
-  if (n === dayNumber(today.getTime() / 1000)) return "Aujourd'hui"
-  if (n === dayNumber(yesterday.getTime() / 1000)) return 'Hier'
-  const label = `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`
-  return d.getFullYear() === today.getFullYear() ? label : `${label} ${d.getFullYear()}`
+/** The only date-dependent text: made when the day row is drawn. */
+function dayLabel(day: number): string {
+  const d = new Date(day * 86400000)
+  const now = wallNow()
+  const today = dayNumber(now)
+  if (day === today) return "Aujourd'hui"
+  if (day === today - 1) return 'Hier'
+  const label = `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`
+  const year = new Date(now * 1000).getUTCFullYear()
+  return d.getUTCFullYear() === year ? label : `${label} ${d.getUTCFullYear()}`
 }
 const duration = (s: number) => `${Math.floor(s / 60)}:${pad(s % 60)}`
 // Reserve room on the last line for the time (+ ticks): non-breaking figure spaces, closed by a
 // blank braille glyph so the run is not trimmed as trailing whitespace. Same trick WhatsApp uses.
-const SPACER_IN = '    ⠀'
-const SPACER_OUT = '      ⠀'
-
-// ---------- data ----------
-const source = createListDataSource<Rows>()
-let lastMsg: Msg | undefined
-let nextId = 1
-const theirTexts: string[] = []
-
+const SPACER_IN = '\u2007\u2007\u2007\u2007\u2800'
+const SPACER_OUT = '\u2007\u2007\u2007\u2007\u2007\u2007\u2800'
 const withSpacer = (msg: Msg) => msg.text + (msg.me ? SPACER_OUT : SPACER_IN)
 
-/** textHeight: measured height of msg.text (with spacer) at its bubble width. */
-function rowsFor(msg: Msg, out: ListItem<Rows>[], textHeight = 0) {
-  const day = dayNumber(msg.t)
-  const newDay = lastMsg === undefined || dayNumber(lastMsg.t) !== day
-  if (newDay) out.push({ type: 'day', key: 'd' + day, data: dayLabel(msg.t), height: 40 })
-  msg.first = newDay || lastMsg!.me !== msg.me
-  lastMsg = msg
+// ---------- data ----------
+const DATA = JSON.parse(DATA_JSON) as { rows: Row[]; incoming: number[]; baked: { width: number; heights: number[] }; samples: number[] }
+/** The whole transcript, then the live rows (append-only). */
+const ROWS = DATA.rows
+
+const msgOf = (r: Row): Msg => {
+  const m: Msg = { id: r[1] as number, me: r[2] === 1, time: r[3] as string, first: r[5] === 1 }
+  if (r[0] === 0) m.text = r[4] as string
+  else if (r[0] === 1) { m.photo = r[4] as number; if (r[6] !== undefined) m.text = r[6] as string }
+  else m.duration = r[4] as number
+  return m
+}
+const hasText = (r: Row) => r[0] === 0 || (r[0] === 1 && r[6] !== undefined)
+const textOf = (r: Row) => ((r[0] === 0 ? r[4] : r[6]) as string) + (r[2] === 1 ? SPACER_OUT : SPACER_IN)
+const photoHeight = (n: number) => Math.round(PHOTO_W * PHOTO_RATIOS[n]!)
+
+/** Measures the texts of rows [lo, hi) that have no height in `hs` yet: two native calls at most. */
+function measureInto(hs: number[], lo: number, hi: number) {
+  const texts: number[] = [], captions: number[] = []
+  for (let k = lo; k < hi; k++) if (Number.isNaN(hs[k])) (ROWS[k]![0] === 0 ? texts : captions).push(k)
+  if (texts.length > 0) measurer.heights(texts.map((k) => textOf(ROWS[k]!)), FONT, TEXT_W).forEach((h, i) => { hs[texts[i]!] = h })
+  if (captions.length > 0) measurer.heights(captions.map((k) => textOf(ROWS[k]!)), FONT, CAPTION_W).forEach((h, i) => { hs[captions[i]!] = h })
+}
+const unmeasured = () => ROWS.map((r) => (hasText(r) ? NaN : 0))
+
+// Regenerate the baked heights: launch with -BakeTextHeights, then scripts/bake-heights.sh copies the file.
+if (measurer.hasLaunchArgument('-BakeTextHeights')) {
+  const hs = unmeasured()
+  measureInto(hs, 0, ROWS.length)
+  measurer.writeDocument('text-heights.json', JSON.stringify({ width: measurer.screenWidth, rows: ROWS.length, heights: hs }))
+}
+
+/** Baked heights are used only on their width, and only if a live measurement of a few samples agrees exactly. */
+function bakedFits(): boolean {
+  const { baked, samples } = DATA
+  if (baked.width !== measurer.screenWidth || samples.length === 0) return false
+  return samples.every((k) => {
+    const r = ROWS[k]!
+    return measurer.heights([textOf(r)], FONT, r[0] === 0 ? TEXT_W : CAPTION_W)[0] === baked.heights[k]
+  })
+}
+/** Text height per row; NaN until measured (only when the baked heights do not fit this screen). */
+const textH: number[] = bakedFits() ? DATA.baked.heights : unmeasured()
+
+function itemAt(k: number): ListItem<Rows> {
+  const r = ROWS[k]!
+  if (r[0] === 3) return { type: 'day', key: 'd' + r[1], data: r[1] as number, height: 40 }
+  const msg = msgOf(r)
   const top = msg.first ? 6 : 2
   const key = '' + msg.id
   if (msg.photo !== undefined) {
-    const photoH = Math.round(PHOTO_W * PHOTO_RATIOS[msg.photo]!)
-    const h = top + 6 + photoH + (msg.text === undefined ? 0 : 5 + 4 + textHeight)
-    out.push({ type: 'photo', key, data: msg, height: h })
-  } else if (msg.duration !== undefined) {
-    out.push({ type: 'voice', key, data: msg, height: top + 54 })
-  } else {
-    out.push({ type: 'text', key, data: msg, height: top + 6 + 7 + textHeight })
+    const caption = msg.text === undefined ? 0 : 5 + 4 + textH[k]!
+    return { type: 'photo', key, data: msg, height: top + 6 + photoHeight(msg.photo) + caption }
   }
+  if (msg.duration !== undefined) return { type: 'voice', key, data: msg, height: top + 54 }
+  return { type: 'text', key, data: msg, height: top + 6 + 7 + textH[k]! }
 }
 
-/** Measures all texts of one width in a single native call. */
-function measure(msgs: Msg[]): number[] {
-  const texts: string[] = [], captions: string[] = []
-  for (const m of msgs) if (m.text !== undefined) (m.photo === undefined ? texts : captions).push(withSpacer(m))
-  const th = measurer.heights(texts, FONT, TEXT_W), ch = measurer.heights(captions, FONT, CAPTION_W)
-  let ti = 0, ci = 0
-  return msgs.map((m) => (m.text === undefined ? 0 : m.photo === undefined ? th[ti++]! : ch[ci++]!))
-}
+// Rows never change once created, so a retained row is equal by identity: no rebinding on a page load.
+const source = createListDataSource<Rows>({
+  isContentEqualByType: {
+    day: (a, b) => a.data === b.data,
+    text: (a, b) => a.data.id === b.data.id,
+    photo: (a, b) => a.data.id === b.data.id,
+    voice: (a, b) => a.data.id === b.data.id,
+  },
+})
 
-function loadHistory() {
-  const tuples = JSON.parse(MESSAGES_JSON) as Tuple[]
-  const msgs: Msg[] = []
-  for (const [me, t, kind, payload, caption] of tuples) {
-    const msg: Msg = { id: nextId++, me: me === 1, t, first: false }
-    if (kind === 0) { msg.text = payload as string; if (!msg.me) theirTexts.push(msg.text) }
-    else if (kind === 1) { msg.photo = payload as number; msg.text = caption }
-    else msg.duration = payload as number
-    msgs.push(msg)
-  }
-  const heights = measure(msgs)
-  const rows: ListItem<Rows>[] = []
-  msgs.forEach((m, i) => rowsFor(m, rows, heights[i]))
-  source.replaceData(rows)
+// ---------- window ----------
+// The list holds a bounded window [lo, hi) of ROWS, so an arrival or a page costs O(window), never
+// O(history): with all 10,222 rows in the list, every arrival re-diffed and re-laid-out the whole
+// transcript (~50 ms of main thread per second, see DIARY.md). List has no onStartReached, so a page
+// loads when a row near an edge of the window is bound; the renderer patch keeps the reading position
+// when rows come or go above the viewport.
+const INITIAL = 200, PAGE = 300, MAX = 900, EDGE = 150
+const win = { lo: Math.max(0, ROWS.length - INITIAL), hi: ROWS.length }
+const atLiveEnd = () => win.hi === ROWS.length
+function showWindow() {
+  measureInto(textH, win.lo, win.hi)
+  const items: ListItem<Rows>[] = []
+  for (let k = win.lo; k < win.hi; k++) items.push(itemAt(k))
+  source.replaceData(items)
 }
-loadHistory()
+function pageUp() {
+  if (win.lo === 0) return
+  win.lo = Math.max(0, win.lo - PAGE)
+  win.hi = Math.min(win.hi, win.lo + MAX) // drop rows far below the viewport
+  showWindow()
+}
+function pageDown() {
+  if (atLiveEnd()) return
+  win.hi = Math.min(ROWS.length, win.hi + PAGE)
+  win.lo = Math.max(win.lo, win.hi - MAX) // drop rows far above the viewport
+  showWindow()
+}
+let nextPage: (() => void) | undefined
+// The first layout binds the top rows before the anchor scrolls the list to the bottom: no paging until
+// the first frame is on screen, so launch never loads a page nobody asked for.
+let pagingReady = false
+/** Called when a cell is bound to the row at `index` of the window: loads a page near an edge. */
+function bound(index: number) {
+  if (!pagingReady) return
+  if (nextPage !== undefined) return
+  if (index < EDGE && win.lo > 0) nextPage = pageUp
+  else if (index >= win.hi - win.lo - EDGE && !atLiveEnd()) nextPage = pageDown
+  else return
+  // Never change the data source while the list is binding a cell.
+  setTimeout(() => { const page = nextPage!; nextPage = undefined; page() }, 0)
+}
+showWindow()
+
+// ---------- live messages ----------
+let lastMsgRow = ROWS.length - 1 // the last row is always a message
+let lastDay = (() => { let k = lastMsgRow; while (ROWS[k]![0] !== 3) k--; return ROWS[k]![1] as number })()
+let nextId = (ROWS[lastMsgRow]![1] as number) + 1
+/** Appends a live message (and its day row if the day changed); returns the index of its first new row. */
+function pushLive(me: boolean, kind: 0 | 1 | 2, payload: string | number): number {
+  const t = wallNow(), day = dayNumber(t), start = ROWS.length
+  const newDay = day !== lastDay
+  if (newDay) { ROWS.push([3, day]); textH.push(0) }
+  const first = newDay || (ROWS[lastMsgRow]![2] === 1) !== me ? 1 : 0
+  ROWS.push([kind, nextId++, me ? 1 : 0, clock(t), payload, first])
+  textH.push(kind === 0 ? NaN : 0)
+  measureInto(textH, ROWS.length - 1, ROWS.length)
+  lastDay = day
+  lastMsgRow = ROWS.length - 1
+  return start
+}
 
 // ---------- "am I at the bottom?" without scroll events ----------
 // ponytail: List exposes no scroll offset, so we read the last row's on-screen frame instead.
@@ -130,7 +213,7 @@ loadHistory()
 const rowViews = new Map<string, ViewRef>()
 let listBox: ViewRef | null = null
 function isAtBottom(): boolean {
-  const row = lastMsg && rowViews.get('' + lastMsg.id)
+  const row = rowViews.get('' + ROWS[lastMsgRow]![1])
   if (!row || !listBox) return false
   const r = row.getFrameInWindow()
   const l = listBox.getFrameInWindow()
@@ -152,7 +235,7 @@ function useTrackedRow(key: string) {
 function Meta({ msg, light }: { msg: Msg; light?: boolean }) {
   return (
     <View layout={{ flexDirection: 'row', alignItems: 'center' }}>
-      <Text fontSize={11} color={light ? 0xffffffff : META}>{clock(msg.t)}</Text>
+      <Text fontSize={11} color={light ? 0xffffffff : META}>{msg.time}</Text>
       {msg.me ? <Image image={ticks} resizeMode="contain" layout={{ width: 17, height: 11, marginLeft: 3 }} style={{ tintColor: light ? 0xffffffff : READ }} /> : null}
     </View>
   )
@@ -205,7 +288,7 @@ function PhotoRow({ msg }: { msg: Msg }) {
         <Image
           image={PHOTOS[n]!}
           recyclingKey={'' + n}
-          layout={{ width: PHOTO_W, height: Math.round(PHOTO_W * PHOTO_RATIOS[n]!), overflow: 'hidden' }}
+          layout={{ width: PHOTO_W, height: photoHeight(n), overflow: 'hidden' }}
           style={{ cornerRadius: 6 }}
         />
         {msg.text === undefined ? (
@@ -248,23 +331,27 @@ function VoiceRow({ msg }: { msg: Msg }) {
 }
 
 const renderers: ListRenderers<Rows> = {
-  day: ({ item }) => (
-    <View layout={{ height: 40, alignItems: 'center', justifyContent: 'center' }}>
-      <View layout={{ paddingHorizontal: 10, paddingVertical: 4 }} style={{ background: 0xffffffe6, cornerRadius: 8, boxShadow: [{ offsetX: 0, offsetY: 0.5, blurRadius: 0.5, color: 0x0000001f }] }}>
-        <Text fontSize={12.5} fontWeight="medium" color={0x54656fff}>{item.data}</Text>
+  day: ({ item, index }) => {
+    bound(index)
+    return (
+      <View layout={{ height: 40, alignItems: 'center', justifyContent: 'center' }}>
+        <View layout={{ paddingHorizontal: 10, paddingVertical: 4 }} style={{ background: 0xffffffe6, cornerRadius: 8, boxShadow: [{ offsetX: 0, offsetY: 0.5, blurRadius: 0.5, color: 0x0000001f }] }}>
+          <Text fontSize={12.5} fontWeight="medium" color={0x54656fff}>{dayLabel(item.data)}</Text>
+        </View>
       </View>
-    </View>
-  ),
-  text: ({ item }) => <TextRow msg={item.data} />,
-  photo: ({ item }) => <PhotoRow msg={item.data} />,
-  voice: ({ item }) => <VoiceRow msg={item.data} />,
+    )
+  },
+  text: ({ item, index }) => { bound(index); return <TextRow msg={item.data} /> },
+  photo: ({ item, index }) => { bound(index); return <PhotoRow msg={item.data} /> },
+  voice: ({ item, index }) => { bound(index); return <VoiceRow msg={item.data} /> },
 }
 
 // ---------- screen ----------
 type Anchor = { type: keyof Rows; key: string; alignment: number }
-const anchorFor = (msg: Msg, flip = false): Anchor => ({
-  type: msg.photo !== undefined ? 'photo' : msg.duration !== undefined ? 'voice' : 'text',
-  key: '' + msg.id,
+const TYPES = ['text', 'photo', 'voice'] as const
+const anchorFor = (k: number, flip = false): Anchor => ({
+  type: TYPES[ROWS[k]![0] as 0 | 1 | 2],
+  key: '' + ROWS[k]![1],
   // ponytail: List only re-anchors when the anchor prop changes; nudging alignment forces it for the same row.
   alignment: flip ? 0.999999 : 1,
 })
@@ -360,22 +447,35 @@ function useTap(onTap: () => void) {
 }
 
 export function App() {
-  const [anchor, setAnchor] = useState<Anchor | undefined>(() => anchorFor(lastMsg!))
+  const [anchor, setAnchor] = useState<Anchor | undefined>(() => anchorFor(lastMsgRow))
   const box = useRef<ViewRef>(null)
   const keyboard = useKeyboardInset()
   useLayoutEffect(() => { listBox = box.current }, [])
+  // Paging starts once the first frame is on screen (see pagingReady).
+  useEffect(() => { requestAnimationFrame(() => requestAnimationFrame(() => { pagingReady = true })) }, [])
 
   const actions = useMemo(() => {
     let flip = false
-    const pinBottom = () => { flip = !flip; setAnchor(anchorFor(lastMsg!, flip)) }
-    const append = (msg: Msg) => {
-      const follow = msg.me || isAtBottom()
-      const rows: ListItem<Rows>[] = []
-      rowsFor(msg, rows, measure([msg])[0])
-      for (const row of rows) source.insertItem(source.itemCount, row)
+    const pinBottom = () => { flip = !flip; setAnchor(anchorFor(lastMsgRow, flip)) }
+    const append = (me: boolean, kind: 0 | 1 | 2, payload: string | number) => {
+      const follow = me || isAtBottom()
+      const live = atLiveEnd()
+      const start = pushLive(me, kind, payload)
+      if (live && (follow || win.hi - win.lo < MAX + PAGE)) {
+        // Window at the live end: append the new rows (O(window)); at the bottom, drop old rows far above.
+        for (let k = start; k < ROWS.length; k++) source.insertItem(source.itemCount, itemAt(k))
+        win.hi = ROWS.length
+        if (win.hi - win.lo >= MAX + PAGE) { win.lo = win.hi - MAX; showWindow() }
+      } else if (me) {
+        // Sending while reading far up: jump to the newest rows.
+        win.hi = ROWS.length
+        win.lo = Math.max(0, win.hi - INITIAL)
+        showWindow()
+      }
+      // Otherwise the reader is in the history: the arrival does not touch the list (a page brings it later).
       if (follow) pinBottom()
     }
-    return { pinBottom, append, send: (text: string) => append({ id: nextId++, me: true, t: Date.now() / 1000, text, first: false }) }
+    return { pinBottom, append, send: (text: string) => append(true, 0, text) }
   }, [])
 
   // A new incoming message every second; we only follow it when already at the bottom.
@@ -383,11 +483,9 @@ export function App() {
     let n = 0
     const timer = setInterval(() => {
       n++
-      const msg: Msg = { id: nextId++, me: false, t: Date.now() / 1000, first: false }
-      if (n % 9 === 0) msg.photo = 1 + (n % 30)
-      else if (n % 13 === 0) msg.duration = 3 + (n % 40)
-      else msg.text = theirTexts[(n * 7919) % theirTexts.length]
-      actions.append(msg)
+      if (n % 9 === 0) actions.append(false, 1, 1 + (n % 30))
+      else if (n % 13 === 0) actions.append(false, 2, 3 + (n % 40))
+      else actions.append(false, 0, ROWS[DATA.incoming[(n * 7919) % DATA.incoming.length]!]![4] as string)
     }, 1000)
     return () => clearInterval(timer)
   }, [actions])

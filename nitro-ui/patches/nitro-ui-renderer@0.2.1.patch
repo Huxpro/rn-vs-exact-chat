@@ -1,5 +1,14 @@
+diff --git a/node_modules/nitro-ui-renderer/.bun-tag-1c93b6bb7e3b550 b/.bun-tag-1c93b6bb7e3b550
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/node_modules/nitro-ui-renderer/.bun-tag-404386ba333fb7ca b/.bun-tag-404386ba333fb7ca
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/node_modules/nitro-ui-renderer/.bun-tag-a78f3fd346f404e3 b/.bun-tag-a78f3fd346f404e3
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 diff --git a/Sources/NitroUIRenderer/Components/List/NativeListCollectionView.swift b/Sources/NitroUIRenderer/Components/List/NativeListCollectionView.swift
-index a48e0c60f771618bb1aa32484a32289e46fd1cab..0c932b03144ea5eb15c4725926b29c5d7336de00 100644
+index a48e0c60f771618bb1aa32484a32289e46fd1cab..e47425e5a76bc93855ba11538251730787552698 100644
 --- a/Sources/NitroUIRenderer/Components/List/NativeListCollectionView.swift
 +++ b/Sources/NitroUIRenderer/Components/List/NativeListCollectionView.swift
 @@ -2,7 +2,7 @@ internal import Dispatch
@@ -23,7 +32,27 @@ index a48e0c60f771618bb1aa32484a32289e46fd1cab..0c932b03144ea5eb15c4725926b29c5d
  
    init() {
      let layout = UICollectionViewFlowLayout()
-@@ -101,6 +106,17 @@ final class NativeListCollectionView: UICollectionView, UICollectionViewDelegate
+@@ -49,7 +54,9 @@ final class NativeListCollectionView: UICollectionView, UICollectionViewDelegate
+ 
+   func setAnchorItemId(_ id: String?, alignment: CGFloat) {
+     anchorAlignment = alignment
+-    anchorId = id
++    // The finger wins: an anchor requested while the user touches the list (for example a new message
++    // arriving just as a drag starts) would pin the content under the finger and undo the drag.
++    anchorId = isTracking ? nil : id
+     setNeedsLayout()
+   }
+ 
+@@ -67,7 +74,7 @@ final class NativeListCollectionView: UICollectionView, UICollectionViewDelegate
+   // the cells so the anchor stays aligned through those later size changes.
+   override func layoutSubviews() {
+     super.layoutSubviews()
+-    guard let anchorId, bounds.width > 0, bounds.height > 0,
++    guard let anchorId, !isTracking, bounds.width > 0, bounds.height > 0,
+           let indexPath = diffableDataSource.indexPath(for: anchorId),
+           let attributes = flowLayout.layoutAttributesForItem(at: indexPath) else { return }
+     let insets = flowLayout.sectionInset
+@@ -101,6 +108,17 @@ final class NativeListCollectionView: UICollectionView, UICollectionViewDelegate
      }
    }
  
@@ -41,7 +70,7 @@ index a48e0c60f771618bb1aa32484a32289e46fd1cab..0c932b03144ea5eb15c4725926b29c5d
    func disconnectRenderer() {
      anchorId = nil
      applyGeneration += 1
-@@ -120,8 +136,11 @@ final class NativeListCollectionView: UICollectionView, UICollectionViewDelegate
+@@ -120,8 +138,11 @@ final class NativeListCollectionView: UICollectionView, UICollectionViewDelegate
      if flowLayout.sectionInset != contentPadding {
        flowLayout.sectionInset = contentPadding
      }
@@ -54,7 +83,27 @@ index a48e0c60f771618bb1aa32484a32289e46fd1cab..0c932b03144ea5eb15c4725926b29c5d
        let estimate = isHorizontal
          ? CGSize(width: estimatedItemSize, height: crossAxisSize)
          : CGSize(width: crossAxisSize, height: estimatedItemSize)
-@@ -161,6 +180,13 @@ final class NativeListCollectionView: UICollectionView, UICollectionViewDelegate
+@@ -139,6 +160,19 @@ final class NativeListCollectionView: UICollectionView, UICollectionViewDelegate
+     var nativeSnapshot = NSDiffableDataSourceSnapshot<Int, String>()
+     nativeSnapshot.appendSections([0])
+     let animated: Bool
++    // Keep the reading position when rows are inserted or removed above the viewport (a page loaded
++    // or dropped at the top): the topmost visible row that survives the update stays where it is on
++    // screen. Without this, UIKit keeps the content offset and the content jumps by the rows' height.
++    // An anchored list is placed by its anchor instead.
++    var kept: (id: String, minY: CGFloat, offset: CGFloat)?
++    if anchorId == nil, !isHorizontal, case .snapshot(let target, _, _, _) = update {
++      for indexPath in indexPathsForVisibleItems.sorted() {
++        guard let id = diffableDataSource.itemIdentifier(for: indexPath), target.indices[id] != nil,
++              let attributes = flowLayout.layoutAttributesForItem(at: indexPath) else { continue }
++        kept = (id, attributes.frame.minY, contentOffset.y)
++        break
++      }
++    }
+     switch update {
+     case .snapshot(let target, let shouldAnimate, let renderer, let completion):
+       let currentSnapshot = diffableDataSource.snapshot()
+@@ -161,6 +195,13 @@ final class NativeListCollectionView: UICollectionView, UICollectionViewDelegate
          indices[item.id] = target.indices[item.id]
          renderableIds.insert(item.id)
        }
@@ -68,3 +117,16 @@ index a48e0c60f771618bb1aa32484a32289e46fd1cab..0c932b03144ea5eb15c4725926b29c5d
        let identifiers = target.items.map { $0.id }
        nativeSnapshot.appendItems(identifiers)
        nativeSnapshot.reconfigureItems(reconfiguredIds)
+@@ -182,6 +223,12 @@ final class NativeListCollectionView: UICollectionView, UICollectionViewDelegate
+       self?.snapshotApplied(generation: generation)
+     }
+     layoutIfNeeded()
++    if let kept, let indexPath = diffableDataSource.indexPath(for: kept.id),
++       let attributes = flowLayout.layoutAttributesForItem(at: indexPath) {
++      // An absolute target: UIKit can move the offset itself while it applies the snapshot.
++      let target = attributes.frame.minY - (kept.minY - kept.offset)
++      if abs(target - contentOffset.y) >= 1 / traitCollection.displayScale { contentOffset.y = target }
++    }
+   }
+ 
+   func updateContentLayout(crossAxisChanged: Bool) {
