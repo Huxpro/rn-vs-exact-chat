@@ -2,11 +2,9 @@
 
 A WhatsApp-style chat app, built three times by an AI agent from the same spec: in **React Native (Expo)**, with **[Exact](https://github.com/expo/exact)**, and with **[Nitro UI](https://nitro-ui.com)**. React Native and Exact then got the same optimization prompt. Nitro UI was added later and has **not** had that optimization pass yet (see [Nitro UI](#nitro-ui-added-later)). All three were measured on the same iPhone 17 Pro, in Release builds.
 
-https://github.com/user-attachments/assets/b4eecb46-8879-4a6b-b8f7-b1cdb9038d22
+https://github.com/user-attachments/assets/8f3489e2-146a-4500-9601-59a13404ab35
 
 Launch in real time, then the same launch in ×6 slow motion, then a scroll by hand up to message 1. The end of React Native's scroll is sped up ×4, shown on screen. Both screens are aligned on the moment the finger leaves the icon.
-
-The three-app version of this video is [`linkedin-3-apps.mp4`](linkedin-3-apps.mp4). Its React Native and Exact screens are cut from the two-app video above.
 
 ## The app
 
