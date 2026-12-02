@@ -13,11 +13,11 @@ private let noQuiescence: Void = {
   }
 }()
 
-// One scenario set, run against either app: TEST_RUNNER_BENCH_APP=rn|exact on the xcodebuild line.
+// One scenario set, run against either app: TEST_RUNNER_BENCH_APP=rn|exact|nitro on the xcodebuild line.
 // Nothing here knows how either app is built: it only touches the screen, as a person would.
 private let env = ProcessInfo.processInfo.environment
 private let which = env["BENCH_APP"] ?? "rn"
-private let bundle = which == "exact" ? "fr.magrin.chatbench" : "com.magrinj.rn"
+private let bundle = ["exact": "fr.magrin.chatbench", "nitro": "fr.magrin.nitrochat"][which] ?? "com.magrinj.rn"
 private func num(_ k: String, _ d: Double) -> Double { env[k].flatMap(Double.init) ?? d }
 
 // A burst of flings sent to the device as ONE synthesized touch event (XCTest's own event record, the private

@@ -24,4 +24,13 @@ final class HybridTextMeasure: HybridTextMeasureSpec {
       return Double(label.sizeThatFits(size).height)
     }
   }
+
+  func hasLaunchArgument(name: String) throws -> Bool {
+    return ProcessInfo.processInfo.arguments.contains(name)
+  }
+
+  func writeDocument(name: String, contents: String) throws {
+    let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    try contents.write(to: directory.appendingPathComponent(name), atomically: true, encoding: .utf8)
+  }
 }

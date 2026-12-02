@@ -4,24 +4,26 @@
 RN and Exact come from the finished two-phone video (../linkedin.mp4): their raw .mov are gone,
 so their screens are cropped out of it, keeping its timeline (A launch, B slow motion x6, C1 scroll, C2 RN x4, END).
 ponytail: the old video's badges are burned into its screens; the new badges are drawn over them, same place, same time.
-Nitro UI comes from runs/hand-nitro-cold.mov; its times are in s after LIFT (first frame leaving the home screen).
-Needs runs/hand-nitro-cold.mov (the raw recording, not in the repo; its per-frame data is results/hand-nitro-cold.csv).
+Nitro UI comes from runs/hand-nitro-opt-cold.mov; its times are in s after LIFT (first frame leaving the home screen).
+Needs runs/hand-nitro-opt-cold.mov (the raw recording, not in the repo; its per-frame data is results/hand-nitro-cold.csv).
 Usage: make_video3.py  ->  runs/linkedin3.mp4"""
 import subprocess
 from PIL import Image, ImageDraw
 
 OLD = "../linkedin.mp4"
-NITRO = "runs/hand-nitro-cold.mov"
+NITRO = "runs/hand-nitro-opt-cold.mov"          # launch (cold, after a reboot)
+NITRO_SCROLL = "runs/hand-nitro-opt-2.mov"     # hand scroll (second take, warm launch)
 # old video: timeline and screen rectangles (see rn-vs-exact-chat/bench/make_video.py)
 O_A, O_B, O_LAUNCH, O_SLOW_END = 1.3, 4.7, 0.6, 1.3 + 6 * 0.65
 O_SCR = {"rn": (64, 189), "exact": (576, 189)}
 O_SW, O_SH = 440, 957
 
-READY = {"rn": 0.283, "exact": 0.200, "nitro": 0.817}
-UP = {"rn": 44.0, "exact": 15.5, "nitro": 6.8}   # first frame showing message 1 (bounces after it ignored)
-N_LIFT, N_SCROLL = 6.8884 - 1.1876, 1.434     # Nitro cold take: LIFT in .mov time; first scroll frame, s after LIFT
+READY = {"rn": 0.283, "exact": 0.200, "nitro": 0.175}
+UP = {"rn": 44.0, "exact": 15.5, "nitro": 7.9}   # first frame showing message 1 (bounces after it ignored)
+N_LIFT = 4.3584 - 0.9371                       # Nitro cold take: LIFT in .mov time
+S_LIFT, N_SCROLL = 6.1307 - 0.8132, 1.2168     # scroll take: LIFT in .mov time; first scroll frame, s after LIFT
 
-SLOW, FAST, C1LEN, HOLD = 6, 4, 19.5, 0.9     # HOLD covers Nitro's later complete frame (0.817 s)
+SLOW, FAST, C1LEN, HOLD = 6, 4, 19.5, 0.5
 A = 0.1 + HOLD + 0.7
 B = SLOW * (0.1 + HOLD + 0.05) + 0.8
 C1 = C1LEN
@@ -117,14 +119,14 @@ def old_screen(k, src):
             f"tpad=stop_mode=clone:stop_duration={B - (O_SLOW_END - O_A):.3f}[{k}b];"
             f"[{k}2]trim={O_A + O_B}:34.05,setpts=PTS-STARTPTS,{c}[{k}c]")
 
-def nitro_screen(i):
-    L, k = N_LIFT, "nitro"
-    seg = lambda a, b: f"trim={L + a:.3f}:{L + b:.3f},setpts=PTS-STARTPTS,fps=60"
-    return (f"[{i}:v]split=3[{k}0][{k}1][{k}2];"
+def nitro_screen(i, j):
+    k = "nitro"
+    seg = lambda a, b, L=N_LIFT: f"trim={L + a:.3f}:{L + b:.3f},setpts=PTS-STARTPTS,fps=60"
+    return (f"[{i}:v]split=2[{k}0][{k}1];[{j}:v]null[{k}2];"
             f"[{k}0]{seg(-0.1, HOLD)},tpad=stop_mode=clone:stop_duration={A - 0.1 - HOLD:.3f}[{k}a];"
             f"[{k}1]{seg(-0.1, HOLD + 0.05)},setpts={SLOW}*PTS,fps=60,"
             f"tpad=stop_mode=clone:stop_duration={B - SLOW * (0.15 + HOLD):.3f}[{k}b];"
-            f"[{k}2]{seg(N_SCROLL - 0.2, N_SCROLL + UP[k] + 0.8)},"
+            f"[{k}2]{seg(N_SCROLL - 0.2, N_SCROLL + UP[k] + 0.8, S_LIFT)},"
             f"tpad=stop_mode=clone:stop_duration={C1 + C2 + END - UP[k] - 1.0:.3f}[{k}c]")
 
 def finish(k):
@@ -132,7 +134,7 @@ def finish(k):
             f"[{k}cat]scale={SW}:{SH},format=rgba[{k}s];[{k}s][m{k}]alphamerge[{k}r]")
 
 fc = ";".join([
-    "[1:v]split=2[oldrn][oldexact]", old_screen("rn", "oldrn"), old_screen("exact", "oldexact"), nitro_screen(2),
+    "[1:v]split=2[oldrn][oldexact]", old_screen("rn", "oldrn"), old_screen("exact", "oldexact"), nitro_screen(2, 5),
     "[3:v]split=3[mrn][mexact][mnitro]", *[finish(k) for k in apps],
     "[4:v]split=3[frn][fexact][fnitro]",
     f"[0:v][rnr]overlay={X['rn'] + BZ}:{Y + BZ}[o1];[o1][exactr]overlay={X['exact'] + BZ}:{Y + BZ}[o2];"
@@ -140,7 +142,7 @@ fc = ";".join([
     f"[o3][frn]overlay={X['rn']}:{Y}[o4];[o4][fexact]overlay={X['exact']}:{Y}[o5];[o5][fnitro]overlay={X['nitro']}:{Y}[o6];"
     f"[o6]ass={OUT}/overlay3.ass,trim=0:{TOTAL:.3f},format=yuv420p[v]"])
 cmd = ["ffmpeg", "-v", "error", "-y", "-loop", "1", "-framerate", "60", "-i", f"{OUT}/bg3.png",
-       "-i", OLD, "-i", NITRO, "-loop", "1", "-i", f"{OUT}/mask3.png", "-loop", "1", "-i", f"{OUT}/frame3.png",
+       "-i", OLD, "-i", NITRO, "-loop", "1", "-i", f"{OUT}/mask3.png", "-loop", "1", "-i", f"{OUT}/frame3.png", "-i", NITRO_SCROLL,
        "-filter_complex", fc, "-map", "[v]", "-t", f"{TOTAL:.3f}", "-r", "60",
        "-c:v", "libx264", "-crf", "18", "-preset", "slow", "-movflags", "+faststart", f"{OUT}/linkedin3.mp4"]
 r = subprocess.run(cmd, capture_output=True, text=True)
