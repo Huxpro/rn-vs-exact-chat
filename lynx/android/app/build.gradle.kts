@@ -7,11 +7,12 @@ android {
     compileSdk = 36
     defaultConfig {
         applicationId = "fr.magrin.lynxchat"
-        minSdk = 26
+        minSdk = 30
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        // one ABI (the test emulators and phones), like the RN build measured next to it
+        ndk { abiFilters += listOf("arm64-v8a") }
     }
     buildTypes {
         release {
