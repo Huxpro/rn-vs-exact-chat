@@ -36,12 +36,12 @@ These numbers cover the whole session of the agent dedicated to each app, with t
 
 | | React Native | Exact | Nitro UI |
 |---|---|---|---|
-| Cost | $13.26 | $27.34 | about $43.60¹ ($4.60 for the build alone) |
-| API time | 26 min 23 s | 41 min 53 s | 8 min 37 s for the build alone |
-| Lines added / removed | +710 / −65 | +296 / −97 | +467 / −42 for the build alone |
-| Requests | 182 | 258 | 280 (56 for the build) |
+| Cost | $13.26 | $27.34 | $37.68 |
+| API time | 26 min 23 s | 41 min 53 s | 46 min 21 s |
+| Lines added / removed | +710 / −65 | +296 / −97 | +467 / −42¹ |
+| Requests | 182 | 258 | 156 |
 
-1. Claude Code's cost screen was read after the build (56 requests, $4.60). The full session is estimated by pricing its token counts from the transcript at the same rates.
+1. As Claude Code's cost screen reports it. The count did not move after the build, although the optimization pass changed the app a lot: that pass edited files mostly through shell commands and scripts, which this counter does not seem to see.
 
 ## Results
 
