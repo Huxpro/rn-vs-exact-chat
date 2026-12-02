@@ -32,7 +32,7 @@ const todayIdx = () => Math.floor(wallNow() / DAY);
 /**
  * Every row ever, append-only; the list only ever sees a bounded slice of it.
  * ReactLynx renders the first frame on the main thread (Instant First-Frame Rendering) from the same code,
- * and that frame only shows the last INITIAL rows: the main thread gets just those (tail.json, 36 KB),
+ * and that frame only shows the last INITIAL rows: the main thread gets just those (tail.json, 9 KB),
  * at their real indices; the background thread, which owns every update after, gets all 10,000 (rows.json).
  */
 type Prepared = { rows: Row[]; incoming: number[] };
@@ -94,7 +94,10 @@ export function pushNow(author: Message['author'], text: string) {
 export const randomIncoming = () => (ALL[incoming[(Math.random() * incoming.length) | 0]] as MsgRow).m.text!;
 
 // ---- window over ALL that the list renders: [lo, hi) ----
-export const INITIAL = 200; // rows mounted at launch (also in scripts/prepare-data.mjs)
+// Rows in the first frame (also in scripts/prepare-data.mjs). Fewer than the other apps' 200: Lynx's first frame
+// builds every row of the window on the UI thread, not only the visible ones (on the Android emulator, 200 rows took
+// about 120 ms more than 50). 50 rows are about four screens; App pages in the next 200 right after the first frame.
+export const INITIAL = 50;
 export const PAGE = 200; // rows added per scrolltoupper / scrolltolower
 export const MAX = 600; // window cap: an arrival or a page load never touches more than this
 

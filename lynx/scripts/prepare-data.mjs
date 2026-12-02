@@ -32,7 +32,7 @@ for (const m of msgs) {
   if (m.author === 'them' && m.type === 'text') incoming.push(rows.length);
   rows.push({ kind: 'msg', key: '' + m.id, m: rest, day, time: pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()), first, tail: true });
 }
-const INITIAL = 200; // keep in sync with src/chat.ts
+const INITIAL = 50; // keep in sync with src/chat.ts
 writeFileSync(out + 'rows.json', JSON.stringify({ rows, incoming }));
 writeFileSync(out + 'tail.json', JSON.stringify({ total: rows.length, rows: rows.slice(-INITIAL), incoming: incoming.filter((i) => i >= rows.length - INITIAL) }));
 
