@@ -1,0 +1,26 @@
+# Lynx 4.2.0 from the lynx-family specs repo, as in https://lynxjs.org/guide/start/integrate-with-existing-apps
+source 'https://github.com/lynx-family/Specs.git'
+source 'https://cdn.cocoapods.org/'
+
+platform :ios, '17.0'
+
+target 'LynxChat' do
+  pod 'Lynx', '4.2.0', :subspecs => ['Framework']
+  pod 'PrimJS', '4.2.1', :subspecs => ['quickjs', 'napi']
+  # <image>: LynxService/Image on SDWebImage
+  pod 'LynxService', '4.2.0', :subspecs => ['Image']
+  pod 'SDWebImage', '5.15.5'
+  pod 'SDWebImageWebPCoder', '0.11.0'
+  # <textarea>
+  pod 'XElement', '4.2.0'
+end
+
+post_install do |installer|
+  installer.pods_project.targets.each do |t|
+    t.build_configurations.each do |c|
+      c.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
+      # Lynx builds with -Werror; newer SDKs deprecate APIs it still calls
+      c.build_settings['OTHER_CFLAGS'] = '$(inherited) -Wno-error=deprecated-declarations -Wno-error=deprecated-implementations -Wno-error=deprecated -Wno-error=unused-but-set-variable -Wno-error=unknown-warning-option -Wno-error=nullability -Wno-error=strict-prototypes'
+    end
+  end
+end

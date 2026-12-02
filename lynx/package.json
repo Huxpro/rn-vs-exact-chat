@@ -1,0 +1,25 @@
+{
+  "name": "lynx-chat",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare-data": "node scripts/prepare-data.mjs",
+    "build": "rspeedy build",
+    "dev": "rspeedy dev",
+    "typecheck": "tsc -b"
+  },
+  "dependencies": {
+    "@lynx-js/react": "0.129.5"
+  },
+  "devDependencies": {
+    "@lynx-js/react-rsbuild-plugin": "0.22.5",
+    "@lynx-js/rspeedy": "0.19.1",
+    "@lynx-js/types": "4.4.2",
+    "@types/react": "^19.2.18",
+    "typescript": "^6.0.3"
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  }
+}

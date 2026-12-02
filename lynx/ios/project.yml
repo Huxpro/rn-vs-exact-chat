@@ -1,0 +1,30 @@
+# xcodegen generate && pod install   (see ../README.md)
+name: LynxChat
+options:
+  bundleIdPrefix: fr.magrin
+  deploymentTarget:
+    iOS: "17.0"
+settings:
+  base:
+    DEVELOPMENT_TEAM: ${DEVELOPMENT_TEAM}
+    SWIFT_VERSION: "5.0"
+targets:
+  LynxChat:
+    type: application
+    platform: iOS
+    sources:
+      - LynxChat
+      - path: ../dist/main.lynx.bundle
+        buildPhase: resources
+      - path: ../assets
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fr.magrin.lynxchat
+        PRODUCT_NAME: LynxChat
+        INFOPLIST_FILE: LynxChat/Info.plist
+        SWIFT_OBJC_BRIDGING_HEADER: LynxChat/Bridging-Header.h
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
