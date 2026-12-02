@@ -103,7 +103,18 @@ session.startRunning()
 // Host clock at start, so a caller can line the frames up with its own events.
 print(String(format: "recording host=%.4f", CMTimeGetSeconds(CMClockGetTime(CMClockGetHostTimeClock()))))
 fflush(stdout)
-RunLoop.current.run(until: Date().addingTimeInterval(seconds))
+var _sources: [DispatchSourceSignal] = []
+// SIGINT/SIGTERM end the capture early but still finalize the .mov and flush the CSV.
+var stop = false
+for sig in [SIGINT, SIGTERM] {
+  signal(sig, SIG_IGN)
+  let src = DispatchSource.makeSignalSource(signal: sig, queue: .main)
+  src.setEventHandler { stop = true }
+  src.resume()
+  _sources.append(src)
+}
+let end = Date().addingTimeInterval(seconds)
+while !stop && Date() < end { RunLoop.current.run(until: Date().addingTimeInterval(0.1)) }
 session.stopRunning()
 q.sync {}
 sink.input?.markAsFinished()

@@ -1,0 +1,22 @@
+{
+  "environment": "bare",
+  "cxxNamespace": [
+    "app",
+    "textmeasure"
+  ],
+  "apple": {
+    "moduleName": "TextMeasure"
+  },
+  "android": {
+    "namespace": [
+      "app",
+      "textmeasure"
+    ],
+    "cxxLibName": "TextMeasure"
+  },
+  "ignorePaths": [
+    "**/node_modules",
+    "**/.build",
+    "**/.swiftpm"
+  ]
+}

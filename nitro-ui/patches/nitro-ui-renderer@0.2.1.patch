@@ -1,0 +1,70 @@
+diff --git a/Sources/NitroUIRenderer/Components/List/NativeListCollectionView.swift b/Sources/NitroUIRenderer/Components/List/NativeListCollectionView.swift
+index a48e0c60f771618bb1aa32484a32289e46fd1cab..0c932b03144ea5eb15c4725926b29c5d7336de00 100644
+--- a/Sources/NitroUIRenderer/Components/List/NativeListCollectionView.swift
++++ b/Sources/NitroUIRenderer/Components/List/NativeListCollectionView.swift
+@@ -2,7 +2,7 @@ internal import Dispatch
+ internal import NitroModules
+ internal import UIKit
+ 
+-final class NativeListCollectionView: UICollectionView, UICollectionViewDelegate {
++final class NativeListCollectionView: UICollectionView, UICollectionViewDelegateFlowLayout {
+   private let flowLayout: UICollectionViewFlowLayout
+   private var diffableDataSource: UICollectionViewDiffableDataSource<Int, String>!
+   private var anchorId: String?
+@@ -20,6 +20,11 @@ final class NativeListCollectionView: UICollectionView, UICollectionViewDelegate
+   private weak var bindingCell: NativeListCell?
+   private var hasScheduledLayoutInvalidation = false
+   private(set) var crossAxisSize: CGFloat = 0
++  // When every item has a fixed main-axis size, the flow layout takes sizes from the delegate
++  // instead of estimating unseen items. Estimates make content jump while scrolling toward
++  // unmeasured rows and keep changing the content size.
++  private var allItemsSized = false
++  private var estimatedMainSize: Double = 44
+ 
+   init() {
+     let layout = UICollectionViewFlowLayout()
+@@ -101,6 +106,17 @@ final class NativeListCollectionView: UICollectionView, UICollectionViewDelegate
+     }
+   }
+ 
++  func collectionView(_ collectionView: UICollectionView, layout collectionViewLayout: UICollectionViewLayout, sizeForItemAt indexPath: IndexPath) -> CGSize {
++    let main = CGFloat(estimatedMainSize)
++    guard let itemId = diffableDataSource.itemIdentifier(for: indexPath), let item = itemsById[itemId] else {
++      return isHorizontal ? CGSize(width: main, height: crossAxisSize) : CGSize(width: crossAxisSize, height: main)
++    }
++    if isHorizontal {
++      return CGSize(width: item.width.map { CGFloat($0) } ?? main, height: item.height.map { CGFloat($0) } ?? crossAxisSize)
++    }
++    return CGSize(width: item.width.map { CGFloat($0) } ?? crossAxisSize, height: item.height.map { CGFloat($0) } ?? main)
++  }
++
+   func disconnectRenderer() {
+     anchorId = nil
+     applyGeneration += 1
+@@ -120,8 +136,11 @@ final class NativeListCollectionView: UICollectionView, UICollectionViewDelegate
+     if flowLayout.sectionInset != contentPadding {
+       flowLayout.sectionInset = contentPadding
+     }
++    estimatedMainSize = estimatedItemSize
+     let previousEstimate = flowLayout.estimatedItemSize
+-    if crossAxisChanged || previousEstimate != .zero {
++    if allItemsSized {
++      if previousEstimate != .zero { flowLayout.estimatedItemSize = .zero }
++    } else if crossAxisChanged || previousEstimate != .zero {
+       let estimate = isHorizontal
+         ? CGSize(width: estimatedItemSize, height: crossAxisSize)
+         : CGSize(width: crossAxisSize, height: estimatedItemSize)
+@@ -161,6 +180,13 @@ final class NativeListCollectionView: UICollectionView, UICollectionViewDelegate
+         indices[item.id] = target.indices[item.id]
+         renderableIds.insert(item.id)
+       }
++      let sized = target.items.allSatisfy { isHorizontal ? $0.width != nil : $0.height != nil }
++      if sized != allItemsSized {
++        allItemsSized = sized
++        let main = CGFloat(estimatedMainSize)
++        flowLayout.estimatedItemSize = sized ? .zero
++          : (isHorizontal ? CGSize(width: main, height: crossAxisSize) : CGSize(width: crossAxisSize, height: main))
++      }
+       let identifiers = target.items.map { $0.id }
+       nativeSnapshot.appendItems(identifiers)
+       nativeSnapshot.reconfigureItems(reconfiguredIds)
