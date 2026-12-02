@@ -1,6 +1,6 @@
 // Port of rn/App.tsx: header, the windowed list over ALL, the composer, one incoming message per second.
 import { useCallback, useEffect, useMemo, useRef, useState } from '@lynx-js/react';
-import { ALL, atLive, followArrival, initialWin, pageDown, pageUp, pushNow, randomIncoming, type Win } from './chat';
+import { ALL, atLive, followArrival, initialWin, pageDown, pageUp, pushNow, randomIncoming, type Row, type Win } from './chat';
 import { A, ChatRow, estimate, itemType } from './Row';
 
 const inset = (k: 'top' | 'bottom') => (lynx.__globalProps[k] as number | undefined) ?? 0;
@@ -58,6 +58,23 @@ function Composer({ onSend }: { onSend: (t: string) => void }) {
 }
 
 const list = () => lynx.createSelectorQuery().select('#list');
+
+// One element per row object, built once: when a message arrives the window re-renders, and every row that did not
+// change is the same element as before, which ReactLynx (Preact) skips without diffing. A row that changes (its tail
+// moves to a new message) is a new object, so it gets a new element. Rows live as long as ALL, so a WeakMap is enough.
+const items = new WeakMap<Row, ReturnType<typeof ChatRow>>();
+function item(r: Row) {
+  let e = items.get(r);
+  if (!e) {
+    e = (
+      <list-item key={r.key} item-key={r.key} reuse-identifier={itemType(r)} estimated-main-axis-size-px={estimate(r)}>
+        <ChatRow item={r} />
+      </list-item>
+    );
+    items.set(r, e);
+  }
+  return e;
+}
 
 export function App() {
   const [win, setWin] = useState<Win>(initialWin);
@@ -124,11 +141,7 @@ export function App() {
         bindscrolltolower={onLower}
         bindlayoutcomplete={onLayout}
       >
-        {data.map((r) => (
-          <list-item key={r.key} item-key={r.key} reuse-identifier={itemType(r)} estimated-main-axis-size-px={estimate(r)}>
-            <ChatRow item={r} />
-          </list-item>
-        ))}
+        {data.map(item)}
         {/* the list's bottom padding (8 px under the newest bubble), as an item so scrollToPosition can target it */}
         <list-item key="end" item-key="end" reuse-identifier="end" estimated-main-axis-size-px={8}>
           <view style={{ height: '8px' }} />
