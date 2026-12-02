@@ -8,6 +8,7 @@ Columns, in the transcript band (y 20-80 %) like screenrec.swift:
   green  share of pixels in the outgoing bubble colour (#D9FDD3)
   white  share of pure-white pixels (incoming bubbles)
   diff   mean absolute luminance change from the previous frame, whole screen
+  lum    mean luminance, whole screen
   edge   mean |frame - 9x9 box blur| (text and bubble edges; analyze_launch2.py's content measure)
 Usage: frames.py video.mp4 out.csv
 """
@@ -29,7 +30,7 @@ def edge(lum):
 
 prev = None
 with open(out, "w") as f:
-    f.write("t,green,white,diff,edge\n")
+    f.write("t,green,white,diff,lum,edge\n")
     i = 0
     while True:
         buf = p.stdout.read(W * H * 3)
@@ -43,6 +44,6 @@ with open(out, "w") as f:
         white = ((r[band] > 250) & (g[band] > 250) & (b[band] > 250)).mean()
         d = 0.0 if prev is None else float(np.abs(lum - prev).mean())
         prev = lum
-        f.write(f"{i / 60:.4f},{green:.4f},{white:.4f},{d:.2f},{edge(lum):.3f}\n")
+        f.write(f"{i / 60:.4f},{green:.4f},{white:.4f},{d:.2f},{lum.mean():.1f},{edge(lum):.3f}\n")
         i += 1
 p.wait()

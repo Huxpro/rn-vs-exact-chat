@@ -101,6 +101,29 @@ final class BenchTests: XCTestCase {
     app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", s)).firstMatch
   }
 
+  /// The oldest message on screen, read like a person would: the visible texts, top to bottom, matched as a run of
+  /// three consecutive text messages in data/messages.json (bundled with the tests). Phrases repeat across the
+  /// conversation, a run of three doesn't. nil when nothing matches (photos only, or the screen is moving).
+  private func oldestVisibleId() -> Int? {
+    guard let url = Bundle(for: BenchTests.self).url(forResource: "messages", withExtension: "json"),
+          let data = try? Data(contentsOf: url),
+          let all = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return nil }
+    let texts = all.compactMap { m -> (Int, String)? in
+      guard m["type"] as? String == "text", let t = m["text"] as? String, let id = m["id"] as? Int else { return nil }
+      return (id, t)
+    }
+    let labels = app.descendants(matching: .any).allElementsBoundByIndex.compactMap { e -> (CGFloat, String)? in
+      let l = e.label
+      return l.isEmpty ? nil : (e.frame.minY, l)
+    }.sorted { $0.0 < $1.0 }.map(\.1)
+    let known = Set(texts.map(\.1))
+    let seen = labels.compactMap { l in known.contains(l) ? l : known.first { l.hasPrefix($0) && $0.count > 3 } }
+    guard !seen.isEmpty else { return nil }
+    let k = min(3, seen.count)
+    for i in 0...(texts.count - k) where (0..<k).allSatisfy({ texts[i + $0].1 == seen[$0] }) { return texts[i].0 }
+    return nil
+  }
+
   /// Messages 1, 2 and 3 on screen together: that run occurs nowhere else in the 10,000.
   private var atMessageOne: Bool {
     text("J'ai hâte").exists && text("Vas-y fonce").exists && text("Il fait super beau aujourd").exists
@@ -164,7 +187,10 @@ final class BenchTests: XCTestCase {
       Thread.sleep(forTimeInterval: 0.5)
       if atMessageOne { reached = true; break }
     }
-    print(String(format: "BENCH burst app=%@ velocity=%.0f every=%.2f flings=%d reached=%@ seconds=%.1f", which, v, every, n, reached ? "yes" : "no", Date().timeIntervalSince(t0)))
+    let secs = Date().timeIntervalSince(t0)
+    Thread.sleep(forTimeInterval: 2)
+    let oldest = reached ? 1 : (oldestVisibleId() ?? -1)
+    print(String(format: "BENCH burst app=%@ velocity=%.0f every=%.2f flings=%d reached=%@ seconds=%.1f oldest=%d", which, v, every, n, reached ? "yes" : "no", secs, oldest))
     XCTAssertTrue(reached)
   }
 

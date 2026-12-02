@@ -10,10 +10,13 @@ pkg() { case $1 in rn) echo com.magrinj.rn;; lynx) echo fr.magrin.lynxchat;; esa
 act() { echo $(pkg $1)/.MainActivity; }
 sh_() { adb shell "$@" | tr -d '\r'; }
 recstart() { adb shell "rm -f /sdcard/rec.mp4; screenrecord --bit-rate 8000000 --time-limit ${1:-180} /sdcard/rec.mp4" >/dev/null 2>&1 & echo $!; }
-recstop() { adb shell pkill -INT screenrecord; wait $1 2>/dev/null; sleep 1; adb pull /sdcard/rec.mp4 $2 >/dev/null; }
-# message 1 on screen: messages 1, 2 and 3 together, as in the XCUITest (accessibility tree)
-atTop() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; local x=$(adb shell cat /sdcard/ui.xml)
-  [[ $x == *"J'ai hâte"* && $x == *"Vas-y fonce"* && $x == *"Il fait super beau aujourd"* ]]; }
+recstop() { adb shell pkill -INT screenrecord; wait $1 2>/dev/null; sleep 1; adb pull /sdcard/rec.mp4 $2 >/dev/null 2>&1; }
+# At message 1: the XCUITest reads the accessibility tree, but uiautomator waits for an idle app and a chat that
+# gets a message every second never is. Instead: one more upward fling, and the transcript doesn't move (the list
+# bounces back to its top). Reading history, arrivals don't move it either, so anywhere else it would.
+atTop() { sleep 1.5; adb exec-out screencap > /tmp/top-a.raw
+  adb shell input swipe $((W/2)) $((H*25/100)) $((W/2)) $((H*80/100)) 30; sleep 2.5; adb exec-out screencap > /tmp/top-b.raw
+  $py same.py /tmp/top-a.raw /tmp/top-b.raw; }
 size=($(sh_ wm size | awk -F'[ x]' '{print $(NF-1), $NF}')); W=${size[1]}; H=${size[2]}
 what=$1; shift
 for a in "$@"; do case $what in
@@ -25,7 +28,7 @@ for a in "$@"; do case $what in
     f=../runs/sim-android-launch-$a; p=$(recstart 60); sleep 2
     for i in {1..5}; do sh_ am force-stop $(pkg $a); sh_ input keyevent HOME; sleep 2.5; sh_ am start -n $(act $a) >/dev/null; sleep 4; done
     sh_ am force-stop $(pkg $a); sh_ input keyevent HOME; recstop $p $f.mp4
-    $py frames.py $f.mp4 $f.csv && $py launch.py $f.csv ${REF:-0.9} ;;
+    $py frames.py $f.mp4 $f.csv && $py launch.py $f.csv 8 --sim ;;
   top)      # bursts of 40 fast flings (one `input swipe` each, finger 30 ms over 55 % of the screen), until message 1
     for r in 1 2 3; do f=../runs/sim-android-top-$a-$r
       sh_ am force-stop $(pkg $a); sh_ am start -W -n $(act $a) >/dev/null; sleep 3
