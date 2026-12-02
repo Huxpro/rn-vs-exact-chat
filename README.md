@@ -32,16 +32,18 @@ Launch in real time, then the same launch in ×6 slow motion, then a scroll by h
 
 ## What the agent cost
 
-These numbers cover the whole session of the agent dedicated to each app, with the claude-opus-5-5 model. All three include the build and the optimization pass. On top of that, Exact's session includes a fix for loading pages during very fast scrolls, and Nitro UI's a check on the phone with Argent that fixed jumps while scrolling.
+These numbers cover the whole session of the agent dedicated to each app, with the claude-opus-5-5 model. All three include the build and the optimization pass. On top of that, Exact's session includes a fix for loading pages during very fast scrolls. Nitro UI's cost leaves out its check on the phone with Argent; its other rows cover the whole session.
 
 | | React Native | Exact | Nitro UI |
 |---|---|---|---|
-| Cost | $13.26 | $27.34 | $37.68 |
-| API time | 26 min 23 s | 41 min 53 s | 46 min 21 s |
-| Lines added / removed | +710 / −65 | +296 / −97 | +467 / −42¹ |
-| Requests | 182 | 258 | 156 |
+| Cost | $13.26 | $27.34 | about $28.30¹ |
+| API time | 26 min 23 s | 41 min 53 s | 46 min 21 s² |
+| Lines added / removed | +710 / −65 | +296 / −97 | +467 / −42²·³ |
+| Requests | 182 | 258 | 156² |
 
-1. As Claude Code's cost screen reports it. The count did not move after the build, although the optimization pass changed the app a lot: that pass edited files mostly through shell commands and scripts, which this counter does not seem to see.
+1. Build and optimization only. The whole session cost $37.68; it also holds a check on the phone with Argent (with the fix for the jumps) and an unrelated question, about $9.30 together. That share is estimated from the token counts of each part of the transcript.
+2. Whole session, as Claude Code's cost screen reports it.
+3. The count did not move after the build, although the optimization pass changed the app a lot: that pass edited files mostly through shell commands and scripts, which this counter does not seem to see.
 
 ## Results
 
