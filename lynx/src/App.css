@@ -1,0 +1,50 @@
+/* Same geometry and colours as the StyleSheets in rn/App.tsx and rn/src/Row.tsx. */
+view { display: flex; flex-direction: column; }
+
+.screen { width: 100%; height: 100%; background-color: #EFEAE2; }
+.list { flex: 1; width: 100%; background-color: #EFEAE2; }
+
+.header { background-color: #F6F6F6; border-bottom-width: 0.5px; border-bottom-color: #C6C6C8; border-bottom-style: solid; }
+.header-row { height: 52px; flex-direction: row; align-items: center; padding: 0 10px; }
+.unread { font-size: 17px; margin-left: 2px; margin-right: 8px; color: #000; }
+.avatar { width: 36px; height: 36px; border-radius: 18px; }
+.header-title { flex: 1; margin-left: 10px; }
+.name { font-size: 17px; font-weight: 600; color: #000; }
+.status { font-size: 12.5px; color: #8E8E93; margin-top: 1px; }
+
+.composer { flex-direction: row; align-items: center; padding: 7px 10px 0 10px; background-color: #F6F6F6; border-top-width: 0.5px; border-top-color: #C6C6C8; border-top-style: solid; }
+.composer > * { margin-right: 12px; }
+.input-wrap { flex: 1; flex-direction: row; align-items: flex-end; min-height: 36px; border-radius: 18px; background-color: #FFF; border-width: 0.5px; border-style: solid; border-color: #C6C6C8; padding: 0 6px 4px 12px; }
+.input { flex: 1; font-size: 17px; max-height: 120px; padding-top: 7px; padding-bottom: 3px; min-height: 31px; }
+.send { width: 32px; height: 32px; border-radius: 16px; background-color: #25D366; align-items: center; justify-content: center; margin-bottom: 2px; }
+
+.row { padding-left: 16px; padding-right: 16px; }
+.row-me { align-items: flex-end; padding-left: 60px; }
+.row-them { align-items: flex-start; padding-right: 60px; }
+.bubble { border-radius: 18px; max-width: 100%; overflow: visible; }
+.out { background-color: #D9FDD3; }
+.in { background-color: #FFFFFF; }
+.tail-corner-me { border-bottom-right-radius: 4px; }
+.tail-corner-them { border-bottom-left-radius: 4px; }
+.tail { position: absolute; bottom: 0; width: 10px; height: 16px; }
+.tail-me { right: -6px; }
+.tail-them { left: -6px; }
+.ticks { width: 16px; height: 11px; margin-left: 3px; }
+.play { width: 20px; height: 22px; margin-right: 12px; }
+.wave-img { width: 150px; height: 24px; }
+.text-bubble { padding: 6px 11px 7px 11px; }
+.text { font-size: 17px; line-height: 22px; color: #111B21; }
+.spacer { font-size: 11px; color: transparent; }
+.meta { position: absolute; right: 9px; bottom: 5px; flex-direction: row; align-items: center; }
+.meta-light { right: 10px; bottom: 8px; }
+.time { font-size: 11px; color: #667781; }
+.time-light { color: #FFFFFF; text-shadow: 0 0 3px rgba(0, 0, 0, 0.5); }
+.photo-bubble { padding: 3px; width: 260px; }
+.photo { width: 254px; border-radius: 14px; }
+.caption { font-size: 17px; line-height: 22px; color: #111B21; padding: 5px 8px 4px 8px; }
+.voice { height: 54px; width: 250px; flex-direction: row; align-items: center; padding-left: 14px; }
+.wave { height: 54px; padding-top: 9px; }
+.dur { font-size: 11px; color: #667781; margin-top: 2px; }
+.day { height: 40px; align-items: center; justify-content: center; }
+.pill { background-color: rgba(255, 255, 255, 0.92); border-radius: 8px; padding: 0 10px; height: 24px; justify-content: center; }
+.pill-text { font-size: 12.5px; font-weight: 500; color: #54656F; }
