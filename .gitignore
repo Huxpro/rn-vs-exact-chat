@@ -18,3 +18,4 @@ bench/runs/
 __pycache__/
 bench/hubflick
 bench/hubtap
+bench/build-sim/
