@@ -14,3 +14,4 @@ bench/runs/
 .DS_Store
 # the Exact framework checkout (see README)
 /exact/
+bench/build-sim/

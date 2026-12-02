@@ -13,11 +13,11 @@ private let noQuiescence: Void = {
   }
 }()
 
-// One scenario set, run against either app: TEST_RUNNER_BENCH_APP=rn|exact|nitro on the xcodebuild line.
+// One scenario set, run against either app: TEST_RUNNER_BENCH_APP=rn|exact|nitro|lynx on the xcodebuild line.
 // Nothing here knows how either app is built: it only touches the screen, as a person would.
 private let env = ProcessInfo.processInfo.environment
 private let which = env["BENCH_APP"] ?? "rn"
-private let bundle = ["exact": "fr.magrin.chatbench", "nitro": "fr.magrin.nitrochat"][which] ?? "com.magrinj.rn"
+private let bundle = ["exact": "fr.magrin.chatbench", "nitro": "fr.magrin.nitrochat", "lynx": "fr.magrin.lynxchat"][which] ?? "com.magrinj.rn"
 private func num(_ k: String, _ d: Double) -> Double { env[k].flatMap(Double.init) ?? d }
 
 // A burst of flings sent to the device as ONE synthesized touch event (XCTest's own event record, the private
@@ -60,8 +60,14 @@ private func flingBurst(count: Int, velocity: Double, every: Double, fromY: Doub
   }
   typealias Synth = @convention(c) (AnyObject, Selector, AnyObject, Any) -> Void
   let (synthesize, sSynth) = imp(synth, "synthesizeEvent:completion:", Synth.self)
+  let t0 = Date()
   synthesize(synth, sSynth, rec, completion)
   done.wait()
+  // On a device the completion comes once the whole record has played. In the iOS Simulator it comes right away
+  // and the record plays on its own; wait for it, or the next burst lands on top of this one.
+  let total = Double(count - 1) * every + dur
+  let left = total - Date().timeIntervalSince(t0)
+  if left > 0 { Thread.sleep(forTimeInterval: left) }
 }
 
 final class BenchTests: XCTestCase {

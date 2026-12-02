@@ -1,0 +1,33 @@
+#!/usr/bin/env python3
+"""Launch timings by content, from frames.py's CSV of a recording of testLaunchForVideo (iOS) or launch.sh (Android).
+Same rules as ../analyze_launch2.py:
+  t0        first frame that leaves a still screen held >= 1.5 s (the home screen; the launch starts)
+  content   edge energy of the transcript band, relative to the settled frame at t0 + REF s
+  visible   first frame >= 50 %   complete  first frame >= 90 %
+Usage: launch.py frames.csv [REF seconds, default 0.9]"""
+import csv, statistics, sys
+rows = [(float(r["t"]), float(r["diff"]), float(r["edge"]), float(r["green"])) for r in csv.DictReader(open(sys.argv[1]))]
+REF = float(sys.argv[2]) if len(sys.argv) > 2 else 0.9
+res, i = [], 1
+while i < len(rows):
+    j = i
+    while j < len(rows) and rows[j][1] < 2:
+        j += 1
+    if j >= len(rows):
+        break
+    if rows[j - 1][0] - rows[i][0] >= 1.5:
+        t0 = rows[j][0]
+        win = [r for r in rows if t0 - 0.02 <= r[0] <= t0 + REF + 0.01]
+        ref = win[-1][2]
+        k0 = next((k for k, r in enumerate(win) if r[0] > t0 and r[2] < 0.25 * ref), 0)  # skip the home screen's own edges
+        vis = next((r[0] for r in win[k0:] if r[2] >= 0.5 * ref), None)
+        com = next((r[0] for r in win[k0:] if r[2] >= 0.9 * ref), None)
+        res.append((round((vis - t0) * 1000) if vis else None, round((com - t0) * 1000) if com else None))
+        while j < len(rows) and rows[j][0] < t0 + 3:
+            j += 1
+    i = j + 1
+print(f"{sys.argv[1]}: {len(res)} launches")
+for k, name in ((0, "visible"), (1, "complete")):
+    v = [r[k] for r in res]
+    ok = [x for x in v if x is not None]
+    print(f"  {name:8s} ms: {v}" + (f"  median {statistics.median(ok):.0f}, sd {statistics.pstdev(ok):.0f}" if ok else ""))
