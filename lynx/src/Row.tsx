@@ -6,6 +6,7 @@ import ratios from './data/photos.json';
 /** file:// (iOS app bundle) or asset:/// (Android APK) prefix of the bitmaps, set by the host in globalProps. */
 export const A = (path: string) => lynx.__globalProps.assets + path;
 
+const SHAPES = 8; // generic waveform shapes per author, as in rn/src/data/waves.ts
 const DAY_H = 40;
 const VOICE_H = 54;
 const PHOTO_W = 260;
@@ -63,7 +64,7 @@ function Bubble({ r }: { r: MsgRow }) {
       <view className={cls + ' voice'}>
         <image src={A('ui/play@3x.png')} className="play" accessibility-element={false} />
         <view className="wave">
-          <image src={A(`waves/w${m.id}@3x.png`)} className="wave-img" accessibility-element={false} />
+          <image src={A(`waves/${m.author}-${m.id % SHAPES}@3x.png`)} className="wave-img" accessibility-element={false} />
           <text className="dur">{fmtDur(m.duration!)}</text>
         </view>
         <Meta r={r} />

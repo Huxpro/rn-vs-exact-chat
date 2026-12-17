@@ -1,6 +1,6 @@
-// Port of rn/App.tsx: header, the windowed list over ALL, the composer, one incoming message per second.
+// Port of rn/App.tsx: header, the windowed list over the prepared rows, the composer, one incoming message per second.
 import { useCallback, useEffect, useMemo, useRef, useState } from '@lynx-js/react';
-import { ALL, atLive, followArrival, initialWin, pageDown, pageUp, pushNow, randomIncoming, type Row, type Win } from './chat';
+import { atLive, end, followArrival, initialWin, nextIncoming, pageDown, pageUp, pushNow, rowsIn, type Row, type Win } from './chat';
 import { A, ChatRow, estimate, itemType } from './Row';
 
 const inset = (k: 'top' | 'bottom') => (lynx.__globalProps[k] as number | undefined) ?? 0;
@@ -61,7 +61,7 @@ const list = () => lynx.createSelectorQuery().select('#list');
 
 // One element per row object, built once: when a message arrives the window re-renders, and every row that did not
 // change is the same element as before, which ReactLynx (Preact) skips without diffing. A row that changes (its tail
-// moves to a new message) is a new object, so it gets a new element. Rows live as long as ALL, so a WeakMap is enough.
+// moves to a new message) is a new object, so it gets a new element. Rows live as long as the prepared rows, so a WeakMap is enough.
 const items = new WeakMap<Row, ReturnType<typeof ChatRow>>();
 function item(r: Row) {
   let e = items.get(r);
@@ -78,8 +78,8 @@ function item(r: Row) {
 
 export function App() {
   const [win, setWin] = useState<Win>(initialWin);
-  // Bounded slice of ALL: an arrival costs O(window), never O(history).
-  const data = useMemo(() => ALL.slice(win.lo, win.hi), [win]);
+  // Bounded slice of the prepared rows: an arrival costs O(window), never O(history).
+  const data = useMemo(() => rowsIn(win), [win]);
   const nearEnd = useRef(true);
   // scroll to the newest row once the list has laid it out; at launch without animation, because
   // initial-scroll-index places the end from estimated heights and lands a few px short
@@ -88,10 +88,10 @@ export function App() {
   useEffect(() => {
     const first = setTimeout(() => setWin(pageUp), 0); // the next 200 rows, once the first frame is up (INITIAL)
     const t = setInterval(() => {
-      const prevLen = ALL.length;
-      pushNow('them', randomIncoming());
+      const prevEnd = end();
+      pushNow('them', nextIncoming());
       setWin((w) => {
-        const n = followArrival(w, prevLen, nearEnd.current);
+        const n = followArrival(w, prevEnd, nearEnd.current);
         if (n !== w && nearEnd.current) follow.current = 'smooth';
         return n; // same object -> no render, no list work
       });
@@ -108,10 +108,10 @@ export function App() {
   }, []);
 
   const onSend = useCallback((text: string) => {
-    const prevLen = ALL.length;
+    const prevEnd = end();
     pushNow('me', text);
     follow.current = 'smooth';
-    setWin((w) => (w.hi === prevLen ? followArrival(w, prevLen, true) : initialWin()));
+    setWin((w) => (w.hi === prevEnd ? followArrival(w, prevEnd, true) : initialWin()));
   }, []);
 
   const onScroll = useCallback((e: { detail: { scrollTop: number; scrollHeight: number; listHeight: number } }) => {
@@ -134,7 +134,7 @@ export function App() {
         initial-scroll-index={data.length}
         anchor-priority="fromEnd"
         anchor-align="toBottom"
-        upper-threshold-item-count={60}
+        upper-threshold-item-count={60 /* about 5+ screens of rows: PROMPT.md rule 4 */}
         lower-threshold-item-count={12}
         scroll-event-throttle={100}
         bindscroll={onScroll}
