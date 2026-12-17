@@ -34,7 +34,12 @@ val copyChatAssets by tasks.registering(Copy::class) {
     from("../../assets")
     into(layout.buildDirectory.dir("generated/chat-assets/assets"))
 }
-tasks.named("preBuild") { dependsOn(copyChatAssets) }
+// data/messages.json at the root of the APK's assets, read by MainActivity
+val copyMessages by tasks.registering(Copy::class) {
+    from("../../../data/messages.json")
+    into(layout.buildDirectory.dir("generated/chat-assets"))
+}
+tasks.named("preBuild") { dependsOn(copyChatAssets, copyMessages) }
 
 dependencies {
     val lynx = "4.2.0"

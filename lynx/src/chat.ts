@@ -1,6 +1,5 @@
 // Port of rn/src/chat.ts (PROMPT.md rules): the same parsing, rows, window and incoming stream.
 // Lynx-specific: INITIAL (below).
-import messagesText from './data/messages-text';
 
 export type Message = {
   id: number;
@@ -34,14 +33,15 @@ const wallNow = () => Date.now() - new Date().getTimezoneOffset() * 60_000;
 const todayIdx = () => Math.floor(wallNow() / DAY);
 
 /**
- * The conversation as shipped: the text of data/messages.json, parsed on the phone.
+ * The conversation as shipped: data/messages.json, an unchanged file in the app; the host reads it at launch and hands
+ * its text to both threads in globalProps, and the app parses it here.
  * Lynx-specific: ReactLynx renders the first frame on the main thread and the first screen waits for both threads'
  * scripts, so at launch each thread parses only the newest TAIL messages, cut from the end of the text at object
  * boundaries (messages.json is the generator's pretty-printed array: each element starts a line with " {", and a raw
  * newline can't occur inside a JSON string). The background thread parses the whole text after the first screen,
  * the first time an older message or the incoming stream needs it (full()).
  */
-const TOTAL_TEXT = messagesText;
+const TOTAL_TEXT: string = lynx.__globalProps.messages; // data/messages.json, read from the app's files by the host
 const TAIL = 52; // the first window (INITIAL rows) needs at most INITIAL messages, plus their older neighbour
 function parseTail(k: number): Message[] | null {
   let at = TOTAL_TEXT.length;

@@ -58,6 +58,8 @@ final class ChatViewController: UIViewController {
     let insets = view.safeAreaInsets
     lynxView.updateGlobalProps(with: [
       "assets": Bundle.main.bundleURL.appendingPathComponent("assets").absoluteString + "/",
+      // the conversation, shipped unchanged as a file and parsed by the page (PROMPT.md rule 1)
+      "messages": try! String(contentsOf: Bundle.main.url(forResource: "messages", withExtension: "json")!, encoding: .utf8),
       "top": insets.top,
       "bottom": insets.bottom,
     ])

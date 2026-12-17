@@ -31,7 +31,9 @@ class MainActivity : Activity() {
             if (!loaded) {
                 loaded = true
                 val d = resources.displayMetrics.density
-                view.updateGlobalProps(TemplateData.fromMap(mapOf("assets" to "asset:///assets/", "top" to bars.top / d, "bottom" to bars.bottom / d)))
+                // the conversation, shipped unchanged as a file and parsed by the page (PROMPT.md rule 1)
+                val messages = assets.open("messages.json").use { it.readBytes().toString(Charsets.UTF_8) }
+                view.updateGlobalProps(TemplateData.fromMap(mapOf("assets" to "asset:///assets/", "messages" to messages, "top" to bars.top / d, "bottom" to bars.bottom / d)))
                 // read synchronously: the first frame is rendered from it on this thread (IFR)
                 val bundle = assets.open("main.lynx.bundle").use { it.readBytes() }
                 view.renderTemplateWithBaseUrl(bundle, TemplateData.empty(), "main.lynx.bundle")

@@ -16,6 +16,8 @@ targets:
       - LynxChat
       - path: ../dist/main.lynx.bundle
         buildPhase: resources
+      - path: ../../data/messages.json
+        buildPhase: resources
       - path: ../assets
         type: folder
         buildPhase: resources
