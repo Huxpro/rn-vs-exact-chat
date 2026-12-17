@@ -7,7 +7,7 @@ plugins {
 android {
   namespace = "com.example.chat"
   compileSdk = 36
-  ndkVersion = "29.0.14206865"
+  ndkVersion = "30.0.16248370"
   defaultConfig {
     applicationId = "com.example.chat"
     minSdk = 26
@@ -23,6 +23,8 @@ android {
       keyPassword = "android"
     }
   }
+  // data/messages.json, read at launch by TextMeasure.readBundleFile (as the iOS project bundles it)
+  sourceSets["main"].assets.srcDir("../../data")
   buildTypes {
     getByName("debug") {
       signingConfig = signingConfigs.getByName("debug")

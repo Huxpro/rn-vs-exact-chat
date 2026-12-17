@@ -252,6 +252,9 @@ final class BenchTests: XCTestCase {
     let secs = Date().timeIntervalSince(t0)
     print(String(format: "BENCH robot app=%@ flings=%d seconds=%.1f period=%.2f per_event=%d velocity=%.0f late=%d delivered=%.2f flings/s", which, k * per, secs, period, per, v, late, Double(k * per) / secs))
     Thread.sleep(forTimeInterval: 3)  // hold the final screen for the recording
+    if env["ROBOT_OLDEST"] != nil { print("BENCH oldest \(oldestVisibleId() ?? -1)") }
+  }
+
   // Prints what oldestVisibleId() reads on the current screen (after FLINGS slow flings up).
   func testOldest() {
     freshLaunch()

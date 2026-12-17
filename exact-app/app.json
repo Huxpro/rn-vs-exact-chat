@@ -1,4 +1,21 @@
 {
+  "host": {
+    "web": {},
+    "ios": {
+      "minimumOS": "17.0",
+      "deviceFamily": [
+        "iphone",
+        "ipad"
+      ]
+    },
+    "android": {}
+  },
+  "deploy": {
+    "store": {
+      "web": "0",
+      "ios": "0"
+    }
+  },
   "$schema": "../exact/scripts/app.schema.json",
   "name": "WhatsApp",
   "short_name": "WhatsApp",
@@ -8,22 +25,6 @@
   "app": {
     "id": "fr.magrin.chatbench",
     "name": "WhatsApp"
-  },
-  "host": {
-    "web": {},
-    "ios": {
-      "minimumOS": "17.0",
-      "deviceFamily": [
-        "iphone",
-        "ipad"
-      ]
-    }
-  },
-  "deploy": {
-    "store": {
-      "web": "0",
-      "ios": "0"
-    }
   },
   "typescript": {
     "placement": "worker"

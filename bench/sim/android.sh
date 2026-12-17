@@ -6,8 +6,8 @@ cd "${0:A:h}"
 : ${ANDROID_SERIAL:?set ANDROID_SERIAL}
 py=${PYTHON:-python3}
 mkdir -p ../runs
-pkg() { case $1 in rn) echo com.magrinj.rn;; lynx) echo fr.magrin.lynxchat;; esac }
-act() { echo $(pkg $1)/.MainActivity; }
+pkg() { case $1 in rn) echo com.magrinj.rn;; lynx) echo fr.magrin.lynxchat;; nitro) echo com.example.chat;; exact) echo ${EXACT_PKG:-fr.magrin.chatbench};; esac }
+act() { case $1 in exact) echo $(pkg $1)/dev.exact.app.MainActivity;; *) echo $(pkg $1)/.MainActivity;; esac }
 sh_() { adb shell "$@" | tr -d '\r'; }
 recstart() { adb shell "rm -f /sdcard/rec.mp4; screenrecord --bit-rate 8000000 --time-limit ${1:-180} /sdcard/rec.mp4" >/dev/null 2>&1 & echo $!; }
 recstop() { adb shell pkill -INT screenrecord; wait $1 2>/dev/null; sleep 1; adb pull /sdcard/rec.mp4 $2 >/dev/null 2>&1; }
@@ -32,6 +32,15 @@ for a in "$@"; do case $what in
     for i in {1..5}; do sh_ am force-stop $(pkg $a); sh_ input keyevent HOME; sleep 2.5; sh_ am start -n $(act $a) >/dev/null; sleep 4; done
     sh_ am force-stop $(pkg $a); sh_ input keyevent HOME; recstop $p $f.mp4
     $py frames.py $f.mp4 $f.csv && $py launch.py $f.csv 8 --sim --android ;;
+  robot)    # PROTOCOL.md's robot, as close as adb allows: one upward swipe of 55 % of the screen in 62 ms every 0.17 s
+            # for 25 s (each `input swipe` started on time in the background), recorded, then followed by ../track.py
+    for r in $(seq ${RUNS:-3}); do f=../runs/sim-android-robot-$a-$r
+      sh_ am force-stop $(pkg $a); sh_ am start -W -n $(act $a) >/dev/null; sleep 4
+      sh_ dumpsys gfxinfo $(pkg $a) reset >/dev/null; p=$(recstart 40); sleep 1
+      adb shell "i=0; while [ \$i -lt 148 ]; do input swipe $((W/2)) $((H*25/100)) $((W/2)) $((H*80/100)) 62 & sleep 0.17; i=\$((i+1)); done; wait"
+      sleep 3; recstop $p $f.mp4
+      sh_ dumpsys gfxinfo $(pkg $a) | grep -E "Total frames rendered|Janky frames|50th|90th|99th" | tr '\n' ' '; echo
+      $py ../track.py $f.mp4 | tail -1; done ;;
   top)      # bursts of 40 fast flings (one `input swipe` each, finger 30 ms over 55 % of the screen), until message 1
     for r in 1 2 3; do f=../runs/sim-android-top-$a-$r
       sh_ am force-stop $(pkg $a); sh_ am start -W -n $(act $a) >/dev/null; sleep 3

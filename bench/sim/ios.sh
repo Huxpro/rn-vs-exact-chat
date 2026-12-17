@@ -18,6 +18,14 @@ for a in "$@"; do case $what in
     f=../runs/sim-ios-launch-$a; p=$(rec $f.mp4); sleep 2
     t $a 5 testLaunchForVideo; kill -INT $p; wait $p 2>/dev/null; sleep 1
     $py frames.py $f.mp4 $f.csv && $py launch.py $f.csv 8 --sim ;;
+  robot)    # PROTOCOL.md's robot: one fling of 500 pt at 8,000 pt/s every 0.17 s for 25 s, from the newest message;
+            # recorded, then followed frame by frame by ../track.py (message 1, stops, readable frames, jumps)
+    for r in $(seq ${RUNS:-3}); do f=../runs/sim-ios-robot-$a-$r; p=$(rec $f.mp4); sleep 1
+      (cd ../ui && env TEST_RUNNER_BENCH_APP=$a TEST_RUNNER_ROBOT_SECONDS=25 TEST_RUNNER_ROBOT_PERIOD=0.17 TEST_RUNNER_ROBOT_OLDEST=1 \
+        xcodebuild -project Bench.xcodeproj -scheme Bench -destination id=$udid -derivedDataPath ../build-sim test-without-building \
+        -only-testing:BenchUITests/BenchTests/testRobotStream 2>&1) | grep -E "BENCH|error:"
+      kill -INT $p; wait $p 2>/dev/null; sleep 1
+      $py ../track.py $f.mp4 | tail -1; done ;;
   top)      # robot fast scroll to message 1 (3 runs); prints flings, seconds and the oldest message reached
     for r in 1 2 3; do t $a 1 testBurstToTop; done ;;
   idle)     # 75 s at the bottom, one message per second: CPU between 15 s and 75 s, footprint at 10, 35 and 75 s
