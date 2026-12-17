@@ -78,9 +78,9 @@ export function App() {
   // scroll to the newest row once the list has laid it out; at launch without animation, because
   // initial-scroll-index places the end from estimated heights and lands a few px short
   const follow = useRef<'jump' | 'smooth' | null>('jump');
+  const settled = useRef(false); // the launch jump to the newest message is done
 
   useEffect(() => {
-    const first = setTimeout(() => setWin(pageUp), 0); // the next 200 rows, once the first frame is up (INITIAL)
     const t = setInterval(() => {
       const prevEnd = end();
       pushNow('them', nextIncoming());
@@ -90,7 +90,7 @@ export function App() {
         return n; // same object -> no render, no list work
       });
     }, 1000);
-    return () => (clearTimeout(first), clearInterval(t));
+    return () => clearInterval(t);
   }, []);
 
   // Follow the live end once the list has laid the new rows out (their real heights, not the estimates).
@@ -98,7 +98,15 @@ export function App() {
     const how = follow.current;
     if (!how) return;
     follow.current = null;
-    list().invoke({ method: 'scrollToPosition', params: { position: 0, itemKey: 'end', alignTo: 'bottom', smooth: how === 'smooth' } }).exec();
+    list()
+      .invoke({
+        method: 'scrollToPosition',
+        params: { position: 0, itemKey: 'end', alignTo: 'bottom', smooth: how === 'smooth' },
+        // at launch, the next page of older rows (INITIAL) once the list sits at the newest message, not before:
+        // added while the first jump is still pending, it could leave the list above the end on a busy phone
+        success: how === 'jump' ? () => ((settled.current = true), setWin(pageUp)) : undefined,
+      })
+      .exec();
   }, []);
 
   const onSend = useCallback((text: string) => {
@@ -112,7 +120,9 @@ export function App() {
     const d = e.detail;
     nearEnd.current = d.scrollHeight - d.scrollTop - d.listHeight < 120;
   }, []);
-  const onUpper = useCallback(() => setWin(pageUp), []);
+  // Older pages only once the launch jump is done: the first window (INITIAL) is shorter than the threshold, so the list
+  // asks for one right away, and paging before the jump moved the window off the newest message.
+  const onUpper = useCallback(() => (settled.current ? setWin(pageUp) : undefined), []);
   const onLower = useCallback(() => setWin((w) => (atLive(w) ? w : pageDown(w))), []);
 
   return (
@@ -126,8 +136,6 @@ export function App() {
         span-count={1}
         scroll-orientation="vertical"
         initial-scroll-index={data.length}
-        anchor-priority="fromEnd"
-        anchor-align="toBottom"
         upper-threshold-item-count={60 /* about 5+ screens of rows: PROMPT.md rule 4 */}
         lower-threshold-item-count={12}
         scroll-event-throttle={100}
