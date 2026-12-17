@@ -1,5 +1,5 @@
 // Port of rn/App.tsx: header, the windowed list over the prepared rows, the composer, one incoming message per second.
-import { useCallback, useEffect, useMemo, useRef, useState } from '@lynx-js/react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from '@lynx-js/react';
 import { atLive, end, followArrival, initialWin, nextIncoming, pageDown, pageUp, pushNow, rowsIn, type Row, type Win } from './chat';
 import { A, ChatRow, estimate, itemType } from './Row';
 
@@ -9,7 +9,8 @@ const Icon = ({ name, size }: { name: string; size: number }) => (
   <image src={A(`icons/${name}@3x.png`)} style={{ width: size + 4 + 'px', height: size + 4 + 'px' }} accessibility-element={false} />
 );
 
-function Header() {
+// Header and Composer don't depend on the window: an arrival re-renders only the list.
+const Header = memo(function Header() {
   return (
     <view className="header" style={{ paddingTop: inset('top') + 'px' }}>
       <view className="header-row">
@@ -26,9 +27,9 @@ function Header() {
       </view>
     </view>
   );
-}
+});
 
-function Composer({ onSend }: { onSend: (t: string) => void }) {
+const Composer = memo(function Composer({ onSend }: { onSend: (t: string) => void }) {
   const [text, setText] = useState('');
   const send = () => {
     const t = text.trim();
@@ -55,26 +56,19 @@ function Composer({ onSend }: { onSend: (t: string) => void }) {
       )}
     </view>
   );
-}
+});
 
 const list = () => lynx.createSelectorQuery().select('#list');
 
-// One element per row object, built once: when a message arrives the window re-renders, and every row that did not
-// change is the same element as before, which ReactLynx (Preact) skips without diffing. A row that changes (its tail
-// moves to a new message) is a new object, so it gets a new element. Rows live as long as the prepared rows, so a WeakMap is enough.
-const items = new WeakMap<Row, ReturnType<typeof ChatRow>>();
-function item(r: Row) {
-  let e = items.get(r);
-  if (!e) {
-    e = (
-      <list-item key={r.key} item-key={r.key} reuse-identifier={itemType(r)} estimated-main-axis-size-px={estimate(r)}>
-        <ChatRow item={r} />
-      </list-item>
-    );
-    items.set(r, e);
-  }
-  return e;
-}
+// A row's estimated height, computed once per row object (rows are immutable). The <list-item> elements themselves are
+// built on every render: handing ReactLynx the same element object again made each list update keep native memory on
+// Android (about 0.3 MB per update with 250 rows; minimal repro in the PR). ChatRow's memo still skips unchanged rows.
+const sizes = new WeakMap<Row, number>();
+const sizeOf = (r: Row) => {
+  let n = sizes.get(r);
+  if (n === undefined) sizes.set(r, (n = estimate(r)));
+  return n;
+};
 
 export function App() {
   const [win, setWin] = useState<Win>(initialWin);
@@ -142,7 +136,11 @@ export function App() {
         bindscrolltolower={onLower}
         bindlayoutcomplete={onLayout}
       >
-        {data.map(item)}
+        {data.map((r) => (
+          <list-item key={r.key} item-key={r.key} reuse-identifier={itemType(r)} estimated-main-axis-size-px={sizeOf(r)}>
+            <ChatRow item={r} />
+          </list-item>
+        ))}
         {/* the list's bottom padding (8 px under the newest bubble), as an item so scrollToPosition can target it */}
         <list-item key="end" item-key="end" reuse-identifier="end" estimated-main-axis-size-px={8}>
           <view style={{ height: '8px' }} />
