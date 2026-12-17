@@ -16,7 +16,7 @@ what=$1; shift
 for a in "$@"; do case $what in
   launch)   # Apple's launch metric (first frame, 10 warm launches), then 5 recorded launches for content timings
     echo "== $a launch metric"; t $a 10 testLaunchFirstFrame
-    f=../runs/sim-ios-launch-$a; $py simrec.py $udid $f.mp4 record 60 >/dev/null & p=$!; sleep 3
+    f=../runs/sim-ios-launch-$a-${ROUND:-0}; $py simrec.py $udid $f.mp4 record 60 >/dev/null & p=$!; sleep 3
     t $a 5 testLaunchForVideo; wait $p
     $py frames.py $f.mp4 $f.csv && $py launch.py $f.csv 8 --sim ;;
   robot)    # PROTOCOL.md's robot: one fling of 500 pt in 62 ms every 0.17 s for 25 s, from the newest message, sent

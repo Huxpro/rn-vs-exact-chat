@@ -33,7 +33,9 @@ while i < len(rows):
         vis = next((r[0] for r in win[k0:] if r[2] >= 0.5 * ref), None)
         com = next((r[0] for r in win[k0:] if r[2] >= 0.9 * ref), None)
         if "-v" in sys.argv: print(f"  t0={t0:.2f} ref={ref:.2f} k0={k0}")
-        res.append((round((vis - t0) * 1000) if vis else None, round((com - t0) * 1000) if com else None))
+        # a launch cut by the end of the recording has no settled screen after it: nothing to read
+        if vis is not None and vis > t0:
+            res.append((round((vis - t0) * 1000), round((com - t0) * 1000) if com else None))
         while j < len(rows) and rows[j][0] < t0 + 3:
             j += 1
     i = j + 1

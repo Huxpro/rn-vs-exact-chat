@@ -31,7 +31,7 @@ for a in "$@"; do case $what in
     v=(); for i in {1..10}; do sh_ am force-stop $(pkg $a); sleep 1
       v+=($(sh_ am start -W -n $(act $a) | awk '/TotalTime/ {print $2}')); sleep 3; done
     echo "first frame ms: $v  median $(printf '%s\n' $v | sort -n | awk '{a[NR]=$1} END {print (a[int((NR+1)/2)]+a[int(NR/2)+1])/2}')"
-    f=../runs/sim-android-launch-$a; p=$(recstart 60); sleep 2
+    f=../runs/sim-android-launch-$a-${ROUND:-0}; p=$(recstart 60); sleep 2
     for i in {1..5}; do sh_ am force-stop $(pkg $a); sh_ input keyevent HOME; sleep 2.5; sh_ am start -n $(act $a) >/dev/null; sleep 4; done
     sh_ am force-stop $(pkg $a); sh_ input keyevent HOME; recstop $p $f.mp4
     $py frames.py $f.mp4 $f.csv && $py launch.py $f.csv 8 --sim --android ;;

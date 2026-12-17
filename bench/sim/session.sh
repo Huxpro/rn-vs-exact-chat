@@ -10,13 +10,17 @@ log=../runs/sim-session-$(date +%Y%m%d-%H%M)
 mkdir -p ../runs
 {
   echo "== $(date) load: $(uptime | sed 's/.*load averages: //')"
-  ./ios.sh launch rn exact nitro lynx;  ./ios.sh launch lynx nitro exact rn
+  if [ "$ONLY" != android ]; then
+  ROUND=0 ./ios.sh launch rn exact nitro lynx;  ROUND=1 ./ios.sh launch lynx nitro exact rn
   k=0; for o in "rn exact nitro lynx" "lynx rn exact nitro" "nitro lynx rn exact"; do RUNS=1 ROUND=$k ./ios.sh robot ${=o}; k=$((k+1)); done
   ./ios.sh idle exact nitro lynx rn
+  fi
   echo "== $(date) load: $(uptime | sed 's/.*load averages: //')"
-  ./android.sh launch rn exact nitro lynx;  ./android.sh launch lynx nitro exact rn
+  if [ "$ONLY" != ios ]; then
+  ROUND=0 ./android.sh launch rn exact nitro lynx;  ROUND=1 ./android.sh launch lynx nitro exact rn
   k=0; for o in "rn exact nitro lynx" "lynx rn exact nitro" "nitro lynx rn exact"; do RUNS=1 ROUND=$k ./android.sh robot ${=o}; k=$((k+1)); done
   ./android.sh idle exact nitro lynx rn
+  fi
   echo "== $(date) load: $(uptime | sed 's/.*load averages: //')"
 } 2>&1 | tee $log.log
-for f in ../runs/sim-*-robot-*.mp4; do $PYTHON ../track.py $f --step ${STEP:-2} | tail -1; done 2>&1 | tee $log.track.log
+for f in ../runs/sim-${ONLY:-*}-robot-*.mp4; do $PYTHON ../track.py $f --step ${STEP:-2} | tail -1; done 2>&1 | tee $log.track.log
