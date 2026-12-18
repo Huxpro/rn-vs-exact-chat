@@ -20,6 +20,24 @@ def launches(csv_path, android):
     out = subprocess.run(args, capture_output=True, text=True).stdout
     return [dict(t0=float(a), vis=float(b), com=float(c)) for a, b, c in re.findall(r"t0=([\d.]+) visible=([\d.]+) complete=([\d.]+)", out)]
 
+def first_frames(csv_path):
+    """Tap to the app's own first frame, per launch, by ../sim/floor.py's rule (after the blank placeholder the
+    simulator shows while it starts the process). On the empty app this is the simulator's own launch floor."""
+    rows = [(float(r["t"]), float(r["diff"]), float(r["lum"]), float(r["edge"]), float(r["green"])) for r in csv.DictReader(open(csv_path))]
+    res, i = [], 1
+    while i < len(rows):
+        j = i
+        while j < len(rows) and rows[j][1] < 2 and rows[j][4] < 0.003 and rows[j][3] > 1: j += 1
+        if j >= len(rows): break
+        if rows[j - 1][0] - rows[i][0] >= 1.5:
+            t0 = rows[j][0]; seg = [r for r in rows if t0 < r[0] <= t0 + 7]
+            w = next((r[0] for r in seg if r[2] >= 245 and r[3] < 0.05), None)
+            c = next((r[0] for r in seg if w and r[0] > w and r[3] >= 0.1), None)
+            if c: res.append(c - t0)
+            while j < len(rows) and rows[j][0] < t0 + 3: j += 1
+        i = j + 1
+    return res
+
 def median_launch(ls):
     m = statistics.median(l["vis"] - l["t0"] for l in ls)
     return min(ls, key=lambda l: abs(l["vis"] - l["t0"] - m))
@@ -44,19 +62,24 @@ def track(path):
     return first, series
 
 data = {}
-# ---- launches: iOS (the second series' recordings), Android (RN's first series: its second ran into a load spike)
-for plat, android, files in (("ios", False, {a: f"sim-ios-launch-{a}" for a in APPS}),
+# ---- launches. iOS: `simctl launch` from the home screen (../sim/floor.py's recordings, 4 per app, with an empty
+# SwiftUI app as the floor). The clips start at the floor, the empty app's median tap-to-first-frame: the simulator's
+# own start of a process, the same for every app, is cut out, and the clock counts what each app adds to it.
+# Android (no floor cut: its launches take ~0.5 s): RN's first series (its second ran into a load spike), the others' second.
+floor = statistics.median(first_frames(os.path.join(RUNS, "sim-ios-simctl-launch-empty.csv")))
+for plat, android, files in (("ios", False, {a: f"sim-ios-simctl-launch-{a}" for a in APPS}),
                              ("android", True, {"rn": "sim-android-launch-rn-0", "exact": "sim-android-launch-exact-1",
                                                 "nitro": "sim-android-launch-nitro-1", "lynx": "sim-android-launch-lynx-1"})):
-    pre, real = (0.3, 4.8) if not android else (0.3, 1.2)          # seconds shown before t0, real-time window
-    slow_from, slow_len, slow = (2.0, 2.6, 0.25) if not android else (0.0, 1.0, 1 / 6)
-    d = data[f"{plat}_launch"] = {"pre": pre, "real": real, "slowFrom": slow_from, "slowLen": slow_len, "slow": slow, "apps": {}}
+    skip = 0.0 if android else floor                                # seconds of the launch cut out
+    pre, real = (0.3, 1.2) if android else (0.3, 1.6)               # seconds shown before t0 + skip, real-time window
+    slow_from, slow_len, slow = (0.0, 1.0, 1 / 6) if android else (0.0, 1.4, 0.25)
+    d = data[f"{plat}_launch"] = {"skip": round(skip, 3), "pre": pre, "real": real, "slowFrom": slow_from, "slowLen": slow_len, "slow": slow, "apps": {}}
     for a in APPS:
         l = median_launch(launches(os.path.join(RUNS, files[a] + ".csv"), android))
         src = os.path.join(RUNS, files[a] + ".mp4")
-        cut(src, f"{plat}-launch-{a}.mp4", l["t0"] - pre, pre + real)
-        cut(src, f"{plat}-launch-slow-{a}.mp4", l["t0"] + slow_from, slow_len, slow)
-        d["apps"][a] = {"visible": round(l["vis"] - l["t0"], 3), "complete": round(l["com"] - l["t0"], 3)}
+        cut(src, f"{plat}-launch-{a}.mp4", l["t0"] + skip - pre, pre + real)
+        cut(src, f"{plat}-launch-slow-{a}.mp4", l["t0"] + skip + slow_from, slow_len, slow)
+        d["apps"][a] = {"visible": round(l["vis"] - l["t0"] - skip, 3), "complete": round(l["com"] - l["t0"] - skip, 3)}
 # ---- robot: the first pass of each app; iOS 8 s at real speed then 4x; Android 4x throughout
 for plat in ("ios", "android"):
     real = 8.0 if plat == "ios" else 2.0
