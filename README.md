@@ -127,7 +127,7 @@ A fourth app, **Lynx** (`lynx/`: Lynx SDK 4.2.0, PrimJS 4.2.1, ReactLynx 0.129.5
 | CPU at rest⁴ | 11.8–12.0% | 0.5–0.6%⁸ | 6.3–6.4% | **5.4–7.2%** | 2 |
 | Memory at rest⁴ (PSS, 10 → 75 s) | 97–107 → 116 MB | 75–77 MB⁸ | 89 → 97–98 MB | 95 → 105–106 MB | 2 |
 
-1. `XCTApplicationLaunchMetric`, including the simulator's own start of the process. React Native's first frame is white.
+1. `XCTApplicationLaunchMetric`, including the simulator's own start of the process. React Native's first frame is white. Most of these seconds are the simulator's: in the same simulator an empty SwiftUI app (`bench/ui`'s host) takes 2.15 s from the tap to its first frame; the apps add 0.17 s (Nitro UI), 0.27 s (Lynx), 0.30 s (Exact) and 1.29 s (React Native) to it (`simctl launch`, 4 launches each, Mac load 24–37: `bench/results/sim/launch-floor.txt`).
 2. From a recording of launches from the home screen (`bench/sim/launch.py`, the rules of `analyze_launch2.py`): the first frame with half (visible) or 90% (complete) of the settled screen's detail, from the frame where the launch leaves the home screen.
 3. `PROTOCOL.md`'s robot (one fling of 500 pt in 62 ms every 0.17 s for 25 s, from the newest message), followed by `bench/track.py` on the recording. In the iOS Simulator the flings and the recording go through the simulator's own HID and frame buffer (`bench/sim/simrec.py`).
 4. 60 s at the newest message, one incoming message per second. iOS: CPU time of the process, `footprint`. Android: `/proc/<pid>/stat`, `dumpsys meminfo`.
