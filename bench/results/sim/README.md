@@ -12,4 +12,5 @@ The runs behind "Four apps on simulators" in the main README (`../../sim/session
 - `ios-sim-robot-4apps.mp4`: the first robot pass of each app in the iOS Simulator, side by side, from the start of the
   flings. `android-emu-launch-4apps.mp4`: one launch of each app on the emulator, aligned on the frame where the
   launch leaves the home screen (React Native's is from the series the load spike hit).
+- `four-apps.mp4`: a one-minute cut of the session, the four apps side by side (`../../video/`).
 - The robot recordings themselves (about 70 MB each) are not kept here.

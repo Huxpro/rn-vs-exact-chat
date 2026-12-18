@@ -32,10 +32,10 @@ while i < len(rows):
         k0 = next((k for k, r in enumerate(win) if r[0] > t0 and r[2] < 0.25 * ref), 0)  # skip the home screen's own edges
         vis = next((r[0] for r in win[k0:] if r[2] >= 0.5 * ref), None)
         com = next((r[0] for r in win[k0:] if r[2] >= 0.9 * ref), None)
-        if "-v" in sys.argv: print(f"  t0={t0:.2f} ref={ref:.2f} k0={k0}")
         # a launch cut by the end of the recording has no settled screen after it: nothing to read
         if vis is not None and vis > t0:
             res.append((round((vis - t0) * 1000), round((com - t0) * 1000) if com else None))
+            if "-v" in sys.argv: print(f"  t0={t0:.3f} visible={vis:.3f} complete={com if com is None else round(com, 3)} ref={ref:.2f}")
         while j < len(rows) and rows[j][0] < t0 + 3:
             j += 1
     i = j + 1
