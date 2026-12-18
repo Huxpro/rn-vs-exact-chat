@@ -17,7 +17,7 @@ const ms = (s: number) => `${Math.round(s * 1000)} ms`;
 const sec = (s: number) => `${s.toFixed(1)} s`;
 const num = (n: number) => n.toLocaleString('en-US');
 
-type Launch = { skip: number; pre: number; real: number; slowFrom: number; slowLen: number; slow: number; apps: Record<App, { visible: number; complete: number }> };
+type Launch = { pre: number; real: number; slowFrom: number; slowLen: number; slow: number; apps: Record<App, { visible: number; complete: number }> };
 type Robot = { real: number; fast: number; end: number; apps: Record<App, { message1: number | null; oldest: (number | null)[] }> };
 const D = data as unknown as { ios_launch: Launch; android_launch: Launch; ios_robot: Robot; android_robot: Robot };
 
@@ -62,8 +62,7 @@ const Phone: React.FC<{ src: string; name: string; line: string; done: boolean; 
 const LaunchPart: React.FC<{ plat: 'ios' | 'android'; slow?: boolean; title: string; footer: string }> = ({ plat, slow, title, footer }) => {
   const frame = useCurrentFrame();
   const L = plat === 'ios' ? D.ios_launch : D.android_launch;
-  const t = slow ? L.slowFrom + (frame / FPS) * L.slow : frame / FPS - L.pre; // seconds since t0 + skip (iOS: since the empty app's first frame)
-  const plus = L.skip > 0 ? '+' : '';
+  const t = slow ? L.slowFrom + (frame / FPS) * L.slow : frame / FPS - L.pre; // seconds since the launch left the home screen
   return (
     <Frame title={title} footer={footer}>
       {APPS.map((a) => {
@@ -71,7 +70,7 @@ const LaunchPart: React.FC<{ plat: 'ios' | 'android'; slow?: boolean; title: str
         const done = t >= v;
         return (
           <Phone key={a} android={plat === 'android'} src={`${plat}-launch${slow ? '-slow' : ''}-${a}.mp4`} name={NAME[a]}
-            done={done} line={done ? `Messages · ${plus}${ms(v)}` : `${plus}${ms(Math.max(0, t))}`} />
+            done={done} line={done ? `Messages · ${ms(v)}` : ms(Math.max(0, t))} />
         );
       })}
     </Frame>
@@ -157,8 +156,8 @@ const parts = (() => {
   return [
     { d: 3, el: <Card title="React Native · Exact · Nitro UI · Lynx" lines={['The same chat app, 10,000 messages, one incoming per second', 'iOS Simulator and Android emulator, one session']} /> },
     { d: 1.6, el: <Card title="iOS Simulator" lines={[]} /> },
-    { d: il.pre + il.real, el: <LaunchPart plat="ios" title="Launch" footer={`${IOS_FOOT} The simulator's own start of a process (${sec(il.skip)}: an empty app's tap to first frame) cut out; clock = time beyond it. Each app's median of 4 launches.`} /> },
-    { d: il.slowLen / il.slow, el: <LaunchPart plat="ios" slow title={`Launch · ${Math.round(1 / il.slow)}× slower`} footer={`${IOS_FOOT} From ${sec(il.skip)} after the tap.`} /> },
+    { d: il.pre + il.real, el: <LaunchPart plat="ios" title="Launch" footer={`${IOS_FOOT} Clock from the frame the launch leaves the home screen; the simulator's own ~2.3 s start of the process included. Each app's median launch.`} /> },
+    { d: il.slowLen / il.slow, el: <LaunchPart plat="ios" slow title={`Launch · ${Math.round(1 / il.slow)}× slower`} footer={`${IOS_FOOT} From ${il.slowFrom} s after the tap.`} /> },
     { d: ir.real, el: <RobotPart plat="ios" part="real" title="Robot scroll to the top" footer={`${IOS_FOOT} One fling of 500 pt every 0.17 s (PROTOCOL.md). Message numbers read from the recording.`} /> },
     { d: (ir.end - ir.real) / ir.fast, el: <RobotPart plat="ios" part="fast" title={`Robot scroll · ${ir.fast}× faster`} footer={IOS_FOOT} /> },
     { d: 2.5, el: <RobotPart plat="ios" part="hold" title="To message 1 of 10,000: 25 s of flings" footer={IOS_FOOT} /> },
