@@ -1,4 +1,4 @@
-# floor.py <prefix>: tap to first frame of the app itself, from frames.py CSVs of `simctl launch` recordings (see ../results/sim/launch-floor.txt)
+# floor.py <prefix>: tap to first frame of the app itself, from frames.py CSVs of `simctl launch` recordings (see ../results/sim/launch-ax.txt)
 import csv, glob, statistics, sys
 for f in sorted(glob.glob(sys.argv[1]+"-*.csv")):
     rows=[(float(r["t"]),float(r["diff"]),float(r["lum"]),float(r["edge"]),float(r["green"])) for r in csv.DictReader(open(f))]

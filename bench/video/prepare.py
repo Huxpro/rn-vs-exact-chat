@@ -44,12 +44,12 @@ def track(path):
     return first, series
 
 data = {}
-# ---- launches: iOS (the second series' recordings), Android (RN's first series: its second ran into a load spike)
-for plat, android, files in (("ios", False, {a: f"sim-ios-launch-{a}" for a in APPS}),
+# ---- launches: iOS (simctl launch with the simulator's accessibility off, from a fresh install: ../sim/ios.sh), Android (RN's first series: its second ran into a load spike)
+for plat, android, files in (("ios", False, {a: f"sim-ios-launch-ax0-{a}" for a in APPS}),
                              ("android", True, {"rn": "sim-android-launch-rn-0", "exact": "sim-android-launch-exact-1",
                                                 "nitro": "sim-android-launch-nitro-1", "lynx": "sim-android-launch-lynx-1"})):
-    pre, real = (0.3, 4.8) if not android else (0.3, 1.2)          # seconds shown before t0, real-time window
-    slow_from, slow_len, slow = (2.0, 2.6, 0.25) if not android else (0.0, 1.0, 1 / 6)
+    pre, real = (0.3, 2.8) if not android else (0.3, 1.2)          # seconds shown before t0, real-time window
+    slow_from, slow_len, slow = (0.3, 0.6, 0.25) if not android else (0.0, 1.0, 1 / 6)
     d = data[f"{plat}_launch"] = {"pre": pre, "real": real, "slowFrom": slow_from, "slowLen": slow_len, "slow": slow, "apps": {}}
     for a in APPS:
         l = median_launch(launches(os.path.join(RUNS, files[a] + ".csv"), android))

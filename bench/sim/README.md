@@ -7,8 +7,10 @@ The measurements in the main README come from one iPhone 17 Pro over USB. These 
 Simulator and emulator numbers are **not comparable with the iPhone numbers** and should only be read side by side,
 app against app, from the same session:
 
-- the apps run on the Mac's CPU (Apple silicon, arm64); an iOS Simulator launch includes about 2.3 s of the simulator
-  starting the process (a black screen) before any app code shows;
+- the apps run on the Mac's CPU (Apple silicon, arm64);
+- `ios.sh` turns the simulator's accessibility off, as on a phone without VoiceOver: with it on (the Softoy simulators'
+  baseline) every app loads the accessibility runtime at launch, about 1.5 s more before its first frame
+  (`../results/sim/launch-ax.txt`);
 - the Android emulator forwards its GPU calls to the Mac's GPU (`hw.gpu.mode=host`): frame times are not a phone's;
 - the Mac is shared with other jobs. Every scenario alternates the apps and turns their order between rounds, and the
   load of the Mac is written into the session log.
@@ -20,8 +22,8 @@ rest; the robot recordings are read at the end, so text recognition never runs d
 
 | Scenario | iOS Simulator (`ios.sh`) | Android emulator (`android.sh`) |
 |---|---|---|
-| Launch, first frame | `testLaunchFirstFrame` (XCTest's launch metric), 10 launches | `am start -W` after `force-stop`, `TotalTime`, 10 launches |
-| Launch, messages visible / screen complete | `testLaunchForVideo`, 5 launches from the home screen, recorded by `simrec.py` | 5 launches from the home screen, recorded with `screenrecord` |
+| Launch, first frame | `floor.py` on the recording below (not XCTest's launch metric: XCTest turns accessibility on) | `am start -W` after `force-stop`, `TotalTime`, 10 launches |
+| Launch, messages visible / screen complete | 5 `simctl launch` from the home screen, recorded by `simrec.py` | 5 launches from the home screen, recorded with `screenrecord` |
 | Robot scroll (PROTOCOL.md) | one fling of 500 pt in 62 ms every 0.17 s for 25 s, from the newest message, sent and recorded by `simrec.py` | the same pace with `input swipe` (55 % of the screen, about 500 dp, in 62 ms), each started on time in the background |
 | Robot scroll, reading | `../track.py` on the recording: message 1, stops, readable frames, conversation gone by, jumps | the same, plus `dumpsys gfxinfo` over the pass |
 | At rest, 1 message/s | CPU time between 15 s and 75 s (`ps`), `footprint` at 10, 35 and 75 s | `/proc/<pid>/stat` utime+stime between 15 s and 75 s, PSS at 10, 35 and 75 s |

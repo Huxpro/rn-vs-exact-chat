@@ -93,15 +93,14 @@ https://github.com/user-attachments/assets/bd333fba-56f5-4208-868f-f5d894304cc9
 
 A fourth app, **Lynx** (`lynx/`: Lynx SDK 4.2.0, PrimJS 4.2.1, ReactLynx 0.129.5), built from the React Native one, under the rules of [`PROMPT.md`](PROMPT.md), and the four apps measured on an **iPhone 18 Pro Simulator (iOS 27.2)** and an **Android 17 emulator (API 37, arm64, 1080×2424)** on one Mac (Apple M1 Pro), on 17 December 2026, in Release builds. The other three are this repository's apps at `b29451a`, Exact at `expo/exact@8e02f1191`; Nitro UI and Exact were also built for Android here (see below). Method, scripts and limits: [`bench/sim/README.md`](bench/sim/README.md); every run: [`bench/results/sim/`](bench/results/sim/). A one-minute video of the session, the four apps side by side: [`bench/results/sim/four-apps.mp4`](bench/results/sim/four-apps.mp4).
 
-**These are a Mac's numbers.** The apps run on the Mac's CPU; an iOS Simulator launch includes about 2.3 s of the simulator starting the process; the Mac was shared with other jobs and its load is in the logs. Read the apps against each other, never against the iPhone tables.
+**These are a Mac's numbers.** The apps run on the Mac's CPU; the Mac was shared with other jobs and its load is in the logs. Read the apps against each other, never against the iPhone tables.
 
 ### iOS Simulator
 
 | Measure | React Native | Exact | Nitro UI | Lynx | Runs per app |
 |---|---|---|---|---|---|
 | App size (`.app` for a device, on disk) | 47.8 MB | 30.5 MB | 26.6 MB | **26.1 MB** | — |
-| Launch, first frame¹ | 3.12 s, 3.39 s | 2.82 s, 3.04 s | **2.46 s, 2.80 s** | 2.93 s, 3.26 s | 2 series of 10 |
-| Launch, messages visible² (median) | 3.70 s, 4.23 s | **2.80 s**, 3.22 s | 2.92 s, 3.53 s | 3.03 s, **3.23 s** | 2 series of 4 |
+| Launch, messages visible¹ ² (median) | 2.38 s, 2.43 s | **583 ms, 592 ms** | 600 ms, 617 ms | 675 ms, 675 ms | 2 series of 4 |
 | Robot scroll, message 1 reached³ | 0 of 3 (oldest shown: 1,289 to 1,960) | 0 of 3 (440 to 876) | **3 of 3** (22.8–23.9 s) | **3 of 3** (22.7–23.8 s) | 3 |
 | Robot scroll, stops per pass³ | 5–6 (9.3–10.2 s) | 4 (6.0–6.6 s) | 0–2 (up to 1.5 s) | **0–1 (up to 0.9 s)** | 3 |
 | Robot scroll, frames with readable messages³ | 57–63% | 95–97% | **98%** | 97–98% | 3 |
@@ -127,7 +126,7 @@ A fourth app, **Lynx** (`lynx/`: Lynx SDK 4.2.0, PrimJS 4.2.1, ReactLynx 0.129.5
 | CPU at rest⁴ | 11.8–12.0% | 0.5–0.6%⁸ | 6.3–6.4% | **5.4–7.2%** | 2 |
 | Memory at rest⁴ (PSS, 10 → 75 s) | 97–107 → 116 MB | 75–77 MB⁸ | 89 → 97–98 MB | 95 → 105–106 MB | 2 |
 
-1. `XCTApplicationLaunchMetric`, including the simulator's own start of the process. React Native's first frame is white. Most of these seconds are the simulator's: in the same simulator an empty SwiftUI app (`bench/ui`'s host) takes 2.15 s from the tap to its first frame; the apps add 0.17 s (Nitro UI), 0.27 s (Lynx), 0.30 s (Exact) and 1.29 s (React Native) to it (`simctl launch`, 4 launches each, Mac load 24–37: `bench/results/sim/launch-floor.txt`).
+1. With the simulator's accessibility off, as on a phone without VoiceOver (`bench/sim/ios.sh` turns it off; `simctl launch` from the home screen; the second series starts from a fresh install, so its first launch is the first open, and it is no slower). The Softoy simulator's baseline had accessibility on: every app then loads the accessibility runtime at launch, about 1.5 s more for each app (an empty SwiftUI app: 2.06 s to its first frame instead of under 0.5 s), and that is where the 2.5–4 s of the first readings of 17 December came from, XCTest's launch metric included (XCTest turns accessibility on). React Native's remaining 2.4 s: a black launch screen for about 2.1 s, then its first frame; its Hermes bytecode bundle is 6 MB. All rounds: `bench/results/sim/launch-ax.txt`. The robot and at-rest rows were measured with accessibility on.
 2. From a recording of launches from the home screen (`bench/sim/launch.py`, the rules of `analyze_launch2.py`): the first frame with half (visible) or 90% (complete) of the settled screen's detail, from the frame where the launch leaves the home screen.
 3. `PROTOCOL.md`'s robot (one fling of 500 pt in 62 ms every 0.17 s for 25 s, from the newest message), followed by `bench/track.py` on the recording. In the iOS Simulator the flings and the recording go through the simulator's own HID and frame buffer (`bench/sim/simrec.py`).
 4. 60 s at the newest message, one incoming message per second. iOS: CPU time of the process, `footprint`. Android: `/proc/<pid>/stat`, `dumpsys meminfo`.

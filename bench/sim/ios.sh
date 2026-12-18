@@ -12,12 +12,18 @@ t() { (cd ../ui && env TEST_RUNNER_STRICT_TOP=1 TEST_RUNNER_BENCH_APP=$1 TEST_RU
   -destination id=$udid -derivedDataPath ../build-sim test-without-building -only-testing:BenchUITests/BenchTests/$3 2>&1) \
   | grep -E "measured|error:|BENCH" ; }
 rec() { xcrun simctl io $udid recordVideo --codec h264 --force $1 >/dev/null 2>&1 & echo $!; }
+# Accessibility off, as on a phone without VoiceOver & co. The simulator's baseline here had it on, and then every app
+# loads the accessibility runtime (dozens of .axbundle) at launch: about 1.5 s more before its first frame, the same for
+# every app (../results/sim/launch-ax.txt). XCTest turns it back on for itself, so launches are not timed through XCTest.
+ax() { for k in AccessibilityEnabled ApplicationAccessibilityEnabled; do xcrun simctl spawn $udid defaults write com.apple.Accessibility $k -bool false; done; }
+ax
 what=$1; shift
 for a in "$@"; do case $what in
-  launch)   # Apple's launch metric (first frame, 10 warm launches), then 5 recorded launches for content timings
-    echo "== $a launch metric"; t $a 10 testLaunchFirstFrame
-    f=../runs/sim-ios-launch-$a-${ROUND:-0}; $py simrec.py $udid $f.mp4 record 60 >/dev/null & p=$!; sleep 3
-    t $a 5 testLaunchForVideo; wait $p
+  launch)   # 5 launches from the home screen with simctl launch (not XCTest, see above), recorded by simrec.py;
+            # first frame by floor.py's rule, messages visible / screen complete by launch.py
+    b=$(bid $a); f=../runs/sim-ios-launch-$a-${ROUND:-0}; xcrun simctl terminate $udid $b 2>/dev/null
+    $py simrec.py $udid $f.mp4 record 48 >/dev/null & p=$!; sleep 3
+    for i in {1..5}; do xcrun simctl launch $udid $b >/dev/null; sleep 6; xcrun simctl terminate $udid $b; sleep 3; done; wait $p
     $py frames.py $f.mp4 $f.csv && $py launch.py $f.csv 8 --sim ;;
   robot)    # PROTOCOL.md's robot: one fling of 500 pt in 62 ms every 0.17 s for 25 s, from the newest message, sent
             # and recorded through the device helper (simrec.py), then followed frame by frame by ../track.py

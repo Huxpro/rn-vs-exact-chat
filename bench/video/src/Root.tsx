@@ -156,7 +156,7 @@ const parts = (() => {
   return [
     { d: 3, el: <Card title="React Native · Exact · Nitro UI · Lynx" lines={['The same chat app, 10,000 messages, one incoming per second', 'iOS Simulator and Android emulator, one session']} /> },
     { d: 1.6, el: <Card title="iOS Simulator" lines={[]} /> },
-    { d: il.pre + il.real, el: <LaunchPart plat="ios" title="Launch" footer={`${IOS_FOOT} Clock from the frame the launch leaves the home screen; the simulator's own ~2.3 s start of the process included. Each app's median launch.`} /> },
+    { d: il.pre + il.real, el: <LaunchPart plat="ios" title="Launch" footer={`${IOS_FOOT} Accessibility off, as on a phone. Clock from the frame the launch leaves the home screen. Each app's median of 4 launches.`} /> },
     { d: il.slowLen / il.slow, el: <LaunchPart plat="ios" slow title={`Launch · ${Math.round(1 / il.slow)}× slower`} footer={`${IOS_FOOT} From ${il.slowFrom} s after the tap.`} /> },
     { d: ir.real, el: <RobotPart plat="ios" part="real" title="Robot scroll to the top" footer={`${IOS_FOOT} One fling of 500 pt every 0.17 s (PROTOCOL.md). Message numbers read from the recording.`} /> },
     { d: (ir.end - ir.real) / ir.fast, el: <RobotPart plat="ios" part="fast" title={`Robot scroll · ${ir.fast}× faster`} footer={IOS_FOOT} /> },
