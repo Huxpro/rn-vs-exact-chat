@@ -12,9 +12,9 @@ t() { (cd ../ui && env TEST_RUNNER_STRICT_TOP=1 TEST_RUNNER_BENCH_APP=$1 TEST_RU
   -destination id=$udid -derivedDataPath ../build-sim test-without-building -only-testing:BenchUITests/BenchTests/$3 2>&1) \
   | grep -E "measured|error:|BENCH" ; }
 rec() { xcrun simctl io $udid recordVideo --codec h264 --force $1 >/dev/null 2>&1 & echo $!; }
-# Accessibility off, as on a phone without VoiceOver & co. The simulator's baseline here had it on, and then every app
-# loads the accessibility runtime (dozens of .axbundle) at launch: about 1.5 s more before its first frame, the same for
-# every app (../results/sim/launch-ax.txt). XCTest turns it back on for itself, so launches are not timed through XCTest.
+# Accessibility off, as on a phone without VoiceOver & co. Any accessibility query (the device helper's describe-ui, idb,
+# AXe) turns it on and it stays on; then every app loads the accessibility runtime (dozens of .axbundle) at launch: about
+# 1.5 s more before its first frame (../results/sim/launch-ax.txt). Launches are timed with simctl, not through XCTest.
 ax() { for k in AccessibilityEnabled ApplicationAccessibilityEnabled; do xcrun simctl spawn $udid defaults write com.apple.Accessibility $k -bool false; done; }
 ax
 what=$1; shift
