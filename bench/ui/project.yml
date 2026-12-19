@@ -16,7 +16,7 @@ targets:
   BenchUITests:
     type: bundle.ui-testing
     platform: iOS
-    sources: [Tests]
+    sources: [Tests, { path: ../../data/messages.json, buildPhase: resources }]
     dependencies: [{ target: BenchHost }]
     settings: { TEST_TARGET_NAME: BenchHost, GENERATE_INFOPLIST_FILE: YES }
 schemes:

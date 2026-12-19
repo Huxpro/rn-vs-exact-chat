@@ -1,0 +1,19 @@
+{
+  "name": "bench-video",
+  "private": true,
+  "scripts": {
+    "prepare-clips": "python3 prepare.py",
+    "studio": "remotion studio",
+    "render": "remotion render src/index.ts FourApps out/four-apps.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.550",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.550"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "typescript": "^5.9.0"
+  }
+}

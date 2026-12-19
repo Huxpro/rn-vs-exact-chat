@@ -1,0 +1,67 @@
+# iOS Simulator launches with accessibility on and off, 18 December 2026 (Softoy iPhone, iOS 27.2, simctl launch from the home screen, recorded by simrec.py)
+# BenchHost = bench/ui's host app, one SwiftUI Text (rounds a, b: Debug build; c, d, e: Release).
+# 'first content' = tap to the app's own first frame after the system's blank placeholder (floor.py); 'visible' = launch.py's messages visible.
+# Accessibility = com.apple.Accessibility AccessibilityEnabled / ApplicationAccessibilityEnabled in the simulator.
+
+## round a: accessibility ON (baseline), Mac load 200-330
+com.magrinj.rn               placeholder [3250, 3033, 2683]  first content [3533, 3733, 3483]  median 3533 ms
+fr.magrin.bench.BenchHost    placeholder [483, 467, 450, 500]  first content [2700, 2367, 2550, 2533]  median 2541.5 ms
+fr.magrin.chatbench          placeholder [533, 400, 483, 483]  first content [3500, 2783, 2833, 2750]  median 2808.0 ms
+fr.magrin.lynxchat           placeholder [450, 517, 500, 567]  first content [2483, 2567, 2350, 2683]  median 2525.0 ms
+fr.magrin.nitrochat          placeholder [483, 500, 467, 467]  first content [3333, 3017, 3000, 2967]  median 3008.5 ms
+com.magrinj.rn visible  ms: [3533, 3733, 3483]  median 3533, sd 108
+fr.magrin.chatbench visible  ms: [3683, 2900, 2967, 2867]  median 2934, sd 336
+fr.magrin.nitrochat visible  ms: [3333, 3017, 3000, 2967]  median 3008, sd 148
+fr.magrin.lynxchat visible  ms: [2600, 2700, 2467, 2800]  median 2650, sd 123
+
+## round b: accessibility ON, load 24-37
+com.magrinj.rn               placeholder [3100, 2667, 2683, 2633]  first content [4333, 3433, 3450, 3367]  median 3441.5 ms
+fr.magrin.bench.BenchHost    placeholder [550, 483, 467, 450]  first content [2467, 2083, 2100, 2200]  median 2150.0 ms
+fr.magrin.chatbench          placeholder [567, 483, 450, 517]  first content [2917, 2450, 2383, 2450]  median 2450.0 ms
+fr.magrin.lynxchat           placeholder [500, 500, 450, 483]  first content [2650, 2433, 2317, 2400]  median 2416.5 ms
+fr.magrin.nitrochat          placeholder [500, 433, 450, 517]  first content [2633, 2400, 2233, 2200]  median 2316.5 ms
+com.magrinj.rn visible  ms: [4333, 3433, 3450, 3367]  median 3442, sd 398
+fr.magrin.chatbench visible  ms: [3067, 2567, 2500, 2583]  median 2575, sd 226
+fr.magrin.nitrochat visible  ms: [2633, 2400, 2233, 2200]  median 2316, sd 172
+fr.magrin.lynxchat visible  ms: [2783, 2600, 2450, 2533]  median 2566, sd 123
+
+## round c: accessibility ON, load 5-12, apps freshly installed: launch 1 is the first open
+com.magrinj.rn               placeholder [2567, 2350, 2300, 2383]  first content [3450, 2950, 2900, 2983]  median 2966.5 ms
+fr.magrin.bench.BenchHost    placeholder [467, 450, 467, 467]  first content [2067, 2050, 2000, 2133]  median 2058.5 ms
+fr.magrin.chatbench          placeholder [500, 417, 467, 433]  first content [2200, 2133, 2133, 2083]  median 2133.0 ms
+fr.magrin.lynxchat           placeholder [550, 467, 533, 467]  first content [2233, 2133, 2100, 2033]  median 2116.5 ms
+fr.magrin.nitrochat          placeholder [433, 467, 450, 467]  first content [2283, 2150, 2333, 2133]  median 2216.5 ms
+com.magrinj.rn visible  ms: [3450, 2950, 2900, 2983]  median 2966, sd 221
+fr.magrin.chatbench visible  ms: [2333, 2250, 2233, 2200]  median 2242, sd 49
+fr.magrin.nitrochat visible  ms: [2283, 2150, 2333, 2133]  median 2216, sd 85
+fr.magrin.lynxchat visible  ms: [2350, 2267, 2217, 2167]  median 2242, sd 68
+
+## round d: accessibility OFF, load 4-8
+com.magrinj.rn               placeholder [2233, 2183, 2133, 2150]  first content [2450, 2400, 2333, 2350]  median 2375.0 ms
+fr.magrin.bench.BenchHost    placeholder []  first content []  median - ms
+fr.magrin.chatbench          placeholder []  first content []  median - ms
+fr.magrin.lynxchat           placeholder [433, 450, 467, 500]  first content [583, 567, 600, 667]  median 591.5 ms
+fr.magrin.nitrochat          placeholder [467, 500, 517, 467]  first content [600, 617, 600, 600]  median 600.0 ms
+com.magrinj.rn visible  ms: [2450, 2400, 2333, 2350]  median 2375, sd 46
+fr.magrin.chatbench visible  ms: [583, 533, 583, 600]  median 583, sd 25
+fr.magrin.nitrochat visible  ms: [600, 617, 600, 600]  median 600, sd 7
+fr.magrin.lynxchat visible  ms: [667, 650, 683, 733]  median 675, sd 31
+
+## round e: accessibility OFF, apps uninstalled and reinstalled: launch 1 is the first open
+com.magrinj.rn               placeholder [2167, 2150, 2333, 2200]  first content [2433, 2400, 2533, 2433]  median 2433.0 ms
+fr.magrin.bench.BenchHost    placeholder []  first content []  median - ms
+fr.magrin.chatbench          placeholder [450]  first content [567]  median 567 ms
+fr.magrin.lynxchat           placeholder [450, 467, 450, 517]  first content [600, 600, 567, 567]  median 583.5 ms
+fr.magrin.nitrochat          placeholder [483, 483, 483, 483]  first content [617, 600, 617, 617]  median 617.0 ms
+com.magrinj.rn visible  ms: [2433, 2400, 2533, 2433]  median 2433, sd 50
+fr.magrin.chatbench visible  ms: [617, 567, 617, 533]  median 592, sd 36
+fr.magrin.nitrochat visible  ms: [617, 600, 617, 617]  median 617, sd 7
+fr.magrin.lynxchat visible  ms: [683, 683, 667, 667]  median 675, sd 8
+# Rounds d, e: with accessibility off the empty app and Exact draw their first frame without a separate blank placeholder, so floor.py finds no 'first content' there; their 'visible' (launch.py) holds.
+
+## Before main(): process start (runningboardd's submitAndStart) to the app's first log line, accessibility off, 3 launches each
+com.magrinj.rn         1914, 1831, 1795 ms   (15 dynamic frameworks, 29 MB)
+fr.magrin.nitrochat     284,  282,  281 ms   (no dynamic framework; nor have Exact and Lynx)
+# A sample of React Native's launch shows the main thread in dyld_sim's JustInTimeLoader::loadDependents before main().
+# Accessibility state: a freshly restored Softoy simulator reads AccessibilityEnabled = 0; the device helper's attach
+# leaves it at 0; its first describe-ui sets it to 1, and it stays 1. An XCTest run (testLaunchFirstFrame) left it at 0.
